@@ -316,8 +316,10 @@ class TerminalView(private val host:MainActivity):View(host) {
         if(style==WeatherArtStyle.LANDSCAPE)SkyRenderer.draw(u,x+8,y+28,w-16,h-73,weather)
         if(!forest)u.rect(x+9,y+24,min(185f,w*.42f),infoH,u.ink.bg)
         u.text(SkyRenderer.description(weather.code),x+17,y+26,18f,bright,205f)
-        u.clock(abs(temp(weather.temperature)).toString(),x+17,y+49,85f,57f,bright)
-        u.text(if(temp(weather.temperature)<0)"−" else "°${host.prefs.getString("units","c")?.uppercase(Locale.ROOT)}",x+109,y+55,20f,accent)
+        val temperature=temp(weather.temperature)
+        val tempWidth=if(temperature<=-10)125f else 85f
+        u.clock(temperature.toString(),x+17,y+49,tempWidth,57f,bright)
+        u.text("°${host.prefs.getString("units","c")?.uppercase(Locale.ROOT)}",x+24+tempWidth,y+55,20f,accent)
         u.text(L10n.text(R.string.term_weather_feels,temp(weather.feels),weather.humidity),if(forest)x+235 else x+17,if(forest)y+76 else y+113,18f,fg,if(forest)w-250 else 220f)
         val imperial=host.prefs.getString("units","c")=="f"
         val wind=(weather.wind*(if(imperial).621371 else 1.0)).roundToInt()

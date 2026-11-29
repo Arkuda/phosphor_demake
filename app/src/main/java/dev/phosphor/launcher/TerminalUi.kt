@@ -86,7 +86,7 @@ class TerminalUi(val canvas: Canvas, val ink: Ink, val width: Float, val height:
                 dx+=2*cell
                 continue
             }
-            val glyph=DIGITS[ch] ?: DIGITS['0']!!
+            val glyph=CLOCK_GLYPHS[ch] ?: CLOCK_GLYPHS['0']!!
             for(row in 0..4)for(col in 0..2)if(glyph[row][col]=='1')block(dx+col*cell,y+row*cell,cell,cell,color,glow,printShadow)
             dx+=4*cell
         }
@@ -99,7 +99,8 @@ class TerminalUi(val canvas: Canvas, val ink: Ink, val width: Float, val height:
     }
     companion object {
         fun withAlpha(color:Int,alpha:Int)=(color and 0x00ffffff) or (alpha.coerceIn(0,255) shl 24)
-        private val DIGITS=mapOf(
+        private val CLOCK_GLYPHS=mapOf(
+            '-' to arrayOf("000","000","111","000","000"),
             '0' to arrayOf("111","101","101","101","111"),'1' to arrayOf("010","110","010","010","111"),
             '2' to arrayOf("111","001","111","100","111"),'3' to arrayOf("111","001","111","001","111"),
             '4' to arrayOf("101","101","111","001","001"),'5' to arrayOf("111","100","111","001","111"),

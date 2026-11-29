@@ -1,5 +1,9 @@
 # Phosphor — independent Android implementation
 
+## 1.7.2 — negative temperatures in weather
+
+- Fixed the current temperature on the home and weather screens: below-zero readings show a leading minus sign and retain the °C or °F unit.
+
 ## 1.7.1 — restore the actual 1.6.0 forest
 
 - Fixed the ordinary **Forest lake / Лесное озеро**: 1.7 mistakenly shipped an intermediate collage-based renderer instead of the original published 1.6.0 artwork. Restored `ForestLakeRenderer.kt` directly from tag `v1.6.0`, retaining its procedural scenery, colors, proportions and weather animation.
