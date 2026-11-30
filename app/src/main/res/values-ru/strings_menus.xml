@@ -41,6 +41,9 @@
     <string name="menus_dock_apps">приложения в доке</string>
     <string name="menus_calendar_events">события календаря</string>
     <string name="menus_open_favorites">открыть избранное</string>
+    <string name="menus_choose_favorite_apps">выбрать приложения</string>
+    <string name="menus_reorder_favorites">изменить порядок избранного</string>
+    <string name="menus_move_favorite">куда переместить «%1$s»</string>
     <string name="menus_language_value">язык · %1$s</string>
     <string name="menus_language">язык</string>
     <string name="menus_inks">четырнадцать палитр</string>

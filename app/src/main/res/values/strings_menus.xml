@@ -41,6 +41,9 @@
     <string name="menus_dock_apps">dock apps</string>
     <string name="menus_calendar_events">calendar events</string>
     <string name="menus_open_favorites">open favorites</string>
+    <string name="menus_choose_favorite_apps">choose apps</string>
+    <string name="menus_reorder_favorites">reorder favorites</string>
+    <string name="menus_move_favorite">move %1$s to position</string>
     <string name="menus_language_value">language · %1$s</string>
     <string name="menus_language">language</string>
     <string name="menus_inks">fourteen inks</string>

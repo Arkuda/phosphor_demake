@@ -2,13 +2,17 @@ package dev.phosphor.launcher
 
 import org.json.JSONArray
 
-/** Independent from the five-slot dock; order follows the user's selection order. */
+/** Independent from the five-slot dock; selection and display order share one saved list. */
 class Favorites(private val host: MainActivity) {
     private var source: String? = null
     private var keys: List<String> = emptyList()
     private var resolvedKeys: List<String>? = null
     private var resolvedApps: List<AppEntry>? = null
     private var resolved: List<AppEntry> = emptyList()
+
+    internal var grid: Boolean
+        get() = host.prefs.getBoolean("favorites_grid", false)
+        set(value) { host.prefs.edit().putBoolean("favorites_grid", value).apply() }
 
     private fun load() {
         val raw = host.prefs.getString(PREF_KEY, null)
@@ -45,6 +49,38 @@ class Favorites(private val host: MainActivity) {
     }
 
     fun edit() {
+        val apps = entries()
+        if (apps.size < 2) {
+            chooseApps()
+            return
+        }
+        host.choose(L10n.text(R.string.menus_favorite_apps), listOf(
+            L10n.text(R.string.menus_choose_favorite_apps),
+            L10n.text(R.string.menus_reorder_favorites)
+        )) { if (it == 0) chooseApps() else reorder(apps) }
+    }
+
+    private fun reorder(apps: List<AppEntry>) {
+        val positions = apps.mapIndexed { index, app -> "${index + 1} · ${app.label}" }
+        host.choose(L10n.text(R.string.menus_reorder_favorites), positions) { from ->
+            val choices = positions.mapIndexed { index, label -> if (index == from) "● $label" else label }
+            host.choose(L10n.text(R.string.menus_move_favorite, apps[from].label), choices) move@{ to ->
+                if (from == to) return@move
+                load()
+                val key = apps[from].component.flattenToString()
+                val source = keys.indexOf(key)
+                val target = keys.indexOf(apps[to].component.flattenToString())
+                if (source >= 0 && target >= 0) {
+                    val next = keys.toMutableList()
+                    next.removeAt(source)
+                    next.add(target, key)
+                    save(next)
+                }
+            }
+        }
+    }
+
+    private fun chooseApps() {
         load()
         if (host.device.apps.isEmpty()) {
             host.toast(L10n.text(R.string.menus_apps_loading))

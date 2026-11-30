@@ -4,6 +4,8 @@
     <string name="term_search_apps">поиск приложений</string>
     <string name="term_favorite_apps">избранные приложения</string>
     <string name="term_edit_button">[ изменить ]</string>
+    <string name="term_favorites_list">список</string>
+    <string name="term_favorites_grid">сетка</string>
     <string name="term_settings">Настройки Phosphor</string>
     <string name="term_system_settings">настройки Android</string>
     <string name="term_am">дп</string>

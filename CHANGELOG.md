@@ -1,5 +1,9 @@
 # Phosphor — independent Android implementation
 
+## 1.7.3 — favorites order and layout
+
+- Reorder apps from **Favorites → Edit → Reorder favorites**. Switch between the original list and a three-column grid directly on the Favorites page without changing the saved order or the dock.
+
 ## 1.7.2 — negative temperatures in weather
 
 - Fixed the current temperature on the home and weather screens: below-zero readings show a leading minus sign and retain the °C or °F unit.

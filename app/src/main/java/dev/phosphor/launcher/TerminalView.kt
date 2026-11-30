@@ -141,11 +141,7 @@ class TerminalView(private val host:MainActivity):View(host) {
                 "agenda"->calendarWidget.draw(u,16f,y,508f,h)
                 "media"->media(u,16f,y,508f,h)
                 "apps"->{u.text(L10n.text(R.string.term_search_apps_hint),27f,y,20f,ink.dim);u.hit(L10n.text(R.string.term_search_apps),16f,y,508f,48f){host.drawer(true)};drawApps(u,y+52,h-55)}
-                "favorites"->{
-                    u.text(L10n.text(R.string.term_favorite_apps),26f,y+10f,21f,ink.accent,328f)
-                    u.button(L10n.text(R.string.term_edit_button),369f,y,155f,40f){host.favorites.edit()}
-                    drawApps(u,y+55f,h-58f,host.favorites.entries(),favoritesPage=true)
-                }
+                "favorites"->drawFavorites(u,y,h)
                 "today"->{clock(u,y,h*.19f);calendar(u,16f,y+h*.22f,508f,h*.34f);calendarWidget.draw(u,16f,y+h*.59f,508f,h*.4f)}
                 else->tools.draw(page,u,16f,y,508f,h)
             }
@@ -452,17 +448,43 @@ class TerminalView(private val host:MainActivity):View(host) {
         }
         val p=host.pages();val total=p.size;for(i in 0 until total)u.dot(270f+(i-(total-1)/2f)*12,logicalHeight-3,if(i==pageIndex)2f else 1.1f,if(i==pageIndex)u.ink.accent else u.ink.dim)
     }
-    private fun appMatches(apps:List<AppEntry> =host.device.apps):List<AppEntry> {
+    private fun appMatches():List<AppEntry> {
+        val apps=host.device.apps
         if(matchingQuery!=query || matchingApps!==apps){cancelMotion();matchingQuery=query;matchingApps=apps;val q=query.trim().lowercase();matches=if(q.isEmpty())apps else apps.mapNotNull{a->val s=a.label.lowercase();val score=when{ s.startsWith(q)->0; s.contains(q)->10;isSubsequence(q,s)->20;editDistance(q,s.take(max(q.length,min(s.length,q.length+1))))<=if(q.length<4)1 else 2->30;else->null };score?.let{Triple(it,a.label,a)}}.sortedWith(compareBy<Triple<Int,String,AppEntry>>{it.first}.thenBy{it.second}).map{it.third}}
         return matches
     }
     private fun isSubsequence(q:String,s:String):Boolean{var i=0;for(c in s)if(i<q.length&&q[i]==c)i++;return i==q.length}
     private fun editDistance(a:String,b:String):Int{var prev=IntArray(b.length+1){it};for(i in 1..a.length){val row=IntArray(b.length+1);row[0]=i;for(j in 1..b.length)row[j]=minOf(row[j-1]+1,prev[j]+1,prev[j-1]+if(a[i-1]==b[j-1])0 else 1);prev=row};return prev[b.length]}
-    private fun drawApps(u:TerminalUi,y:Float,h:Float,apps:List<AppEntry> =host.device.apps,favoritesPage:Boolean=false) {
+    private fun drawFavorites(u:TerminalUi,y:Float,h:Float) {
+        u.text(L10n.text(R.string.term_favorite_apps),26f,y+10f,19f,u.ink.accent,328f)
+        u.button(L10n.text(R.string.term_edit_button),369f,y,155f,40f){host.favorites.edit()}
+        val grid=host.favorites.grid
+        fun layoutButton(x:Float,gridOption:Boolean,labelId:Int) {
+            val selected=grid==gridOption
+            val label=L10n.text(labelId)
+            u.button(if(selected)"● $label" else label,x,y+48f,251f,56f){
+                if(host.favorites.grid!=gridOption){
+                    host.favorites.grid=gridOption
+                    drawerScroll=0f
+                }
+            }
+            if(selected)u.rect(x,y+102f,251f,2f,u.ink.accent)
+        }
+        layoutButton(16f,false,R.string.term_favorites_list)
+        layoutButton(273f,true,R.string.term_favorites_grid)
+        drawApps(u,y+116f,h-119f,favoritesPage=true)
+    }
+
+    private fun drawApps(u:TerminalUi,y:Float,h:Float,favoritesPage:Boolean=false) {
         if(h<=0f)return
-        val list=appMatches(apps);val rowH=49f*u.fontScale
+        val list=if(favoritesPage)host.favorites.entries() else appMatches()
+        val grid=favoritesPage&&host.favorites.grid
+        val columns=if(grid)3 else 1
+        val cellW=508f/columns
+        val rowH=(if(grid)96f else 49f)*u.fontScale
+        val rows=(list.size+columns-1)/columns
         appListTop=y;appListBottom=y+h
-        maxListScroll=max(0f,list.size*rowH-h)
+        maxListScroll=max(0f,rows*rowH-h)
         scrollOffset=scrollOffset.coerceIn(0f,maxListScroll)
         val saved=u.canvas.save();u.canvas.clipRect(16f,y,524f,y+h)
         if(list.isEmpty()){
@@ -470,19 +492,37 @@ class TerminalView(private val host:MainActivity):View(host) {
             if(favoritesPage)u.button(L10n.text(R.string.term_choose_apps_button),26f,y+63,488f){host.favorites.edit()}
             else u.button(L10n.text(R.string.term_web_search_button),26f,y+63,488f){webSearch()}
         } else {
-            val first=(scrollOffset/rowH).toInt().coerceAtLeast(0)
-            val last=((scrollOffset+h)/rowH).toInt().coerceAtMost(list.lastIndex)
-            val iconSize=21f*u.fontScale
-            val labelX=40f+iconSize
-            for(i in first..last){
-                val app=list[i];val yy=y+i*rowH-scrollOffset
-                if(i%2==0)u.rect(16f,yy,508f,rowH,u.ink.faint)
-                u.line(26f,yy+rowH-1f,514f,yy+rowH-1f,TerminalUi.withAlpha(u.ink.dim,90))
-                val iconY=yy+(rowH-iconSize)/2
-                iconBounds.set(28f,iconY,28f+iconSize,iconY+iconSize)
-                u.canvas.drawBitmap(app.icon,null,iconBounds,iconPaint)
-                u.text(app.label.lowercase(),labelX,yy+13*u.fontScale,21f,u.ink.fg,512f-labelX)
-                if(yy>=y&&yy+rowH<=y+h)u.hit(L10n.text(R.string.term_app_accessibility,app.label),16f,yy,508f,rowH,hold={host.appMenu(app)}){host.drawer(false);host.device.launch(app)}
+            val first=(scrollOffset/rowH).toInt()*columns
+            val end=min(list.size,ceil((scrollOffset+h)/rowH).toInt()*columns)
+            val iconSize=(if(grid)42f else 21f)*u.fontScale
+            for(i in first until end){
+                val app=list[i];val yy=y+(i/columns)*rowH-scrollOffset
+                val x=16f+(i%columns)*cellW
+                val label=app.label.lowercase()
+                if(grid){
+                    u.rect(x+3f,yy+3f,cellW-6f,rowH-6f,u.ink.faint)
+                    val iconX=x+(cellW-iconSize)/2
+                    val iconY=yy+12f*u.fontScale
+                    iconBounds.set(iconX,iconY,iconX+iconSize,iconY+iconSize)
+                    u.canvas.drawBitmap(app.icon,null,iconBounds,iconPaint)
+                    val labelX=x+max(9f,(cellW-u.textWidth(label,18f))/2)
+                    u.text(label,labelX,yy+61f*u.fontScale,18f,u.ink.fg,cellW-18f)
+                } else {
+                    if(i%2==0)u.rect(x,yy,cellW,rowH,u.ink.faint)
+                    u.line(26f,yy+rowH-1f,514f,yy+rowH-1f,TerminalUi.withAlpha(u.ink.dim,90))
+                    val iconY=yy+(rowH-iconSize)/2
+                    iconBounds.set(28f,iconY,28f+iconSize,iconY+iconSize)
+                    u.canvas.drawBitmap(app.icon,null,iconBounds,iconPaint)
+                    val labelX=40f+iconSize
+                    u.text(label,labelX,yy+13*u.fontScale,21f,u.ink.fg,512f-labelX)
+                }
+                if(grid||yy>=y&&yy+rowH<=y+h){
+                    val top=max(y,yy)
+                    val bottom=min(y+h,yy+rowH)
+                    u.hit(L10n.text(R.string.term_app_accessibility,app.label),x,top,cellW,bottom-top,hold={host.appMenu(app)}){
+                        host.drawer(false);host.device.launch(app)
+                    }
+                }
             }
         }
         u.canvas.restoreToCount(saved)
