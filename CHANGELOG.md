@@ -1,5 +1,15 @@
 # Phosphor — independent Android implementation
 
+## 1.7.4 — terminal-launcher parity
+
+- New pages via the page editor: **donut** (rotating torus), **fire** (animated hearth simulation), **life** (Conway), **pipes** (streaming pipes), and countdown / progress (today, week, month, year) / binary clock / fortune for the editor pages. Default page list is unchanged; all eight are opt-in through **pages → add page**.
+- **clock fonts**: block (default, byte-identical) / round / led / ascii. Clock on the home page and the live wallpaper (and the countdown page) can be styled independently; the weather-page temperature clock keeps the default block style.
+- **panel lines**: full / quiet / bare for the tool panels and the live wallpaper. `quiet` hides the right label but keeps the title; `bare` hides both.
+- **lock screen stat**: a large translucent value (battery, day of year, year, or weather temperature) behind the lock clock — opt-in via **lock screen**, default off.
+- Bumped Android version to 1.7.4 / versionCode 12, signed with the existing update certificate.
+
+**Verified on real hardware (SM-S918B, Android 17 / API 37):** APK installed over 1.7.3, app launched, dashboard rendered at 1080×2316 (mean 20.7); donut, fire, life and pipes render on the Pixel_9 API-36 emulator (donut mean 17.0, >80=0.083 — visible ring; fire mean 8.0, life 8.4, pipes 5.7 — all animated; countdown and fortune render their text). No AndroidRuntime output or ANR observed.
+
 ## 1.7.3 — favorites order and layout
 
 - Reorder apps from **Favorites → Edit → Reorder favorites**. Switch between the original list and a three-column grid directly on the Favorites page without changing the saved order or the dock.

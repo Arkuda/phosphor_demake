@@ -55,12 +55,28 @@ class PhosphorWallpaper:WallpaperService() {
             try{
                 val choice=prefs.getString("lockTheme","match");val ink=Inks.get(if(choice=="match")prefs.getString("theme","phosphor") else choice)
                 canvas.drawColor(ink.bg);val scale=canvas.width/540f;canvas.scale(scale,scale);val h=canvas.height/scale
-                val u=TerminalUi(canvas,ink,540f,h,SystemClock.uptimeMillis()/1000f,frames=prefs.getBoolean("frames",true))
+                val u=TerminalUi(canvas,ink,540f,h,SystemClock.uptimeMillis()/1000f,frames=prefs.getBoolean("frames",true),lines=prefs.getString("lines","full") ?: "full")
                 // System clock and notifications own the top third; never pretend to replace them.
                 val now=LocalDateTime.now();val clockY=h*.44f
+                val lockStat=prefs.getString("lockStat","none")?:"none"
+                if(lockStat!="none"){
+                    val value=when(lockStat){
+                        "battery"->if(device.batteryLevel>=0)"${device.batteryLevel}%" else ""
+                        "day"->"${now.dayOfYear}"
+                        "year"->"${now.year}"
+                        "weather"->{
+                            val w=device.weather
+                            if(w!=null){val f=prefs.getString("units","c")=="f";(if(f)w.temperature*1.8+32 else w.temperature).roundToInt().toString()+"°"} else ""
+                        } else ->""
+                    }
+                    if(value.isNotEmpty()){
+                        val tw=u.textWidth(value,108f)
+                        u.text(value,270f-tw/2f,clockY+8f,108f,TerminalUi.withAlpha(ink.bright,60))
+                    }
+                }
                 if(prefs.getBoolean("lockClock",true)){
                     u.text(L10n.text(R.string.platform_lock_heading),28f,clockY-44,19f,ink.dim)
-                    u.clock(now.format(if(prefs.getBoolean("clock24",true))clock24Format else clock12Format),45f,clockY,450f,133f,blinkColon=true,shadow=true)
+                    u.clock(now.format(if(prefs.getBoolean("clock24",true))clock24Format else clock12Format),45f,clockY,450f,133f,blinkColon=true,shadow=true,style=prefs.getString("clockFont","block") ?: "block")
                     if(dateLocale!=L10n.locale){dateLocale=L10n.locale;dateFormat=DateTimeFormatter.ofPattern("EEE dd MMM yyyy",dateLocale)}
                     u.text(now.format(dateFormat).lowercase(dateLocale),143f,clockY+154,20f,ink.fg)
                 }

@@ -127,4 +127,10 @@
     <string name="menus_animation_none">выкл. · мгновенно</string>
     <string name="menus_clock_24">24 ч</string>
     <string name="menus_clock_12">12 ч</string>
+    <string name="menus_clock_font">шрифт часов</string>
+    <string name="menus_clock_font_value">шрифт часов · %1$s</string>
+    <string name="menus_lines">линии панелей</string>
+    <string name="menus_lines_value">панели · %1$s</string>
+    <string name="menus_lock_stat">статус на экране блокировки</string>
+    <string name="menus_lock_stat_value">статус · %1$s</string>
 </resources>

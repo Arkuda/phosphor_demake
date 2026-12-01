@@ -178,4 +178,15 @@
     <string name="tools_calc_divide_zero">Деление на ноль невозможно</string>
     <string name="tools_calc_missing_bracket">Не хватает закрывающей скобки</string>
     <string name="tools_calc_number_expected">Введите число</string>
+    <string name="tools_days_left">дней осталось</string>
+    <string name="tools_target_date">до %1$s</string>
+    <string name="tools_set_target">задать дату</string>
+    <string name="tools_clear_target">сбросить дату</string>
+    <string name="tools_date_error">Введите корректную дату (гггг-мм-дд)</string>
+    <string name="tools_progress_day">сегодня</string>
+    <string name="tools_progress_week">неделя</string>
+    <string name="tools_progress_month">месяц</string>
+    <string name="tools_progress_year">год</string>
+    <string name="tools_fortune_hint">нажмите для другой</string>
+    <string name="tools_fortune_day">предсказание</string>
 </resources>

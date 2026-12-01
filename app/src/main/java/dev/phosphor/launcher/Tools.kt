@@ -13,8 +13,10 @@ import org.json.JSONObject
 import java.math.BigDecimal
 import java.math.MathContext
 import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 import java.time.OffsetDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -103,7 +105,7 @@ class Tools(private val host: LauncherHost) {
             u.canvas.save()
             u.canvas.translate(x, y)
             u.canvas.scale(scale, scale)
-            val compact = TerminalUi(u.canvas, u.ink, w / scale, h / scale, u.time, u.fontScale, u.frames)
+            val compact = TerminalUi(u.canvas, u.ink, w / scale, h / scale, u.time, u.fontScale, u.frames, u.lines)
             render(page, compact, 0f, 0f, w / scale, h / scale)
             u.canvas.restore()
             compact.targets.forEach { target ->
@@ -124,6 +126,10 @@ class Tools(private val host: LauncherHost) {
             "storage" -> storage(u, x, y, w, h)
             "fetch" -> fetch(u, x, y, w, h)
             "notes" -> notes(u, x, y, w, h)
+            "countdown" -> countdown(u, x, y, w, h)
+            "progress" -> progress(u, x, y, w, h)
+            "binary" -> binary(u, x, y, w, h)
+            "fortune" -> fortune(u, x, y, w, h)
         }
     }
     private fun heading(u: TerminalUi, title: String, x: Float, y: Float, w: Float, h: Float, right: String = "") {
@@ -560,6 +566,172 @@ class Tools(private val host: LauncherHost) {
         palette.forEachIndexed { i, color -> u.rect(x + 24 + i * sw, y + h - 122, sw - 4, 28f, color) }
         label(u, L10n.text(R.string.tools_live_palette, L10n.valueName(u.ink.name)), x + 24, y + h - 79, w - 48, u.ink.dim, 16f)
         pager(u, x + 24, y + h - 44, w - 48, fetchPage, pages) { fetchPage = it }
+    }
+    private fun countdown(u: TerminalUi, x: Float, y: Float, w: Float, h: Float) {
+        heading(u, "countdown", x, y, w, h, t(R.string.tools_set_target))
+        u.hit(t(R.string.tools_set_target), x + w - 120, y, 116f, 32f) { setTargetDate() }
+        val target = targetDate()
+        val days = max(0, ChronoUnit.DAYS.between(LocalDate.now(), target))
+        val custom = prefs.getString("countdown_date", null) != null
+        label(u, L10n.text(R.string.tools_target_date, target.format(DateTimeFormatter.ofPattern("d MMM yyyy", L10n.locale))), x + 28, y + 46, w - 56, u.ink.dim, 17f)
+        u.clock(days.toString(), x + 28, y + 68, w - 56, 96f, style = prefs.getString("clockFont", "block") ?: "block")
+        label(u, L10n.text(R.string.tools_days_left), x + 28, y + 176, w - 56, u.ink.dim, 22f)
+        val bottom = y + h - 44
+        u.button(t(R.string.tools_set_target), x + 28, bottom, (w - 56) / 2f - 8, 34f) { setTargetDate() }
+        if (custom) u.button(t(R.string.tools_clear_target), x + 28 + (w - 56) / 2f + 8, bottom, (w - 56) / 2f - 8, 34f) {
+            prefs.edit().remove("countdown_date").apply(); host.redraw()
+        }
+    }
+    private fun targetDate(): LocalDate {
+        val raw = prefs.getString("countdown_date", null)
+        if (raw != null) {
+            try { return LocalDate.parse(raw, DateTimeFormatter.ISO_LOCAL_DATE) } catch (_: Exception) {}
+        }
+        val now = LocalDate.now()
+        return LocalDate.of(now.year, 12, 31)
+    }
+    private fun setTargetDate() {
+        host.input(t(R.string.tools_set_target), prefs.getString("countdown_date", "") ?: "") { text ->
+            val trimmed = text.trim()
+            if (trimmed.isEmpty()) { prefs.edit().remove("countdown_date").apply(); host.redraw(); return@input }
+            try {
+                val parsed = LocalDate.parse(trimmed, DateTimeFormatter.ISO_LOCAL_DATE)
+                prefs.edit().putString("countdown_date", parsed.toString()).apply()
+                host.redraw()
+            } catch (_: Exception) {
+                host.toast(t(R.string.tools_date_error))
+            }
+        }
+    }
+    private fun progress(u: TerminalUi, x: Float, y: Float, w: Float, h: Float) {
+        heading(u, "progress", x, y, w, h)
+        val now = LocalDateTime.now()
+        val dayStart = now.withHour(0).withMinute(0).withSecond(0).withNano(0)
+        val weekStart = now.with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY))
+        val monthStart = now.withDayOfMonth(1)
+        val yearStart = now.withDayOfYear(1)
+        val rows = listOf(
+            t(R.string.tools_progress_day) to fractionBetween(dayStart, dayStart.plusDays(1), now),
+            t(R.string.tools_progress_week) to fractionBetween(weekStart, weekStart.plusWeeks(1), now),
+            t(R.string.tools_progress_month) to fractionBetween(monthStart, monthStart.plusMonths(1), now),
+            t(R.string.tools_progress_year) to fractionBetween(yearStart, yearStart.plusYears(1), now)
+        )
+        val rowH = (h - 92) / 4f
+        rows.forEachIndexed { i, row ->
+            val ry = y + 52 + i * rowH
+            label(u, row.first, x + 24, ry + 1, 150f, u.ink.dim, 18f)
+            label(u, "%.0f%%".format(L10n.locale, row.second * 100), x + w - 84, ry, 60f, u.ink.bright, 19f)
+            u.bar(x + 24, ry + 28, w - 48, 12f, row.second)
+        }
+    }
+    private fun fractionBetween(start: LocalDateTime, end: LocalDateTime, now: LocalDateTime): Float {
+        val total = ChronoUnit.SECONDS.between(start, end)
+        if (total <= 0) return 1f
+        return (ChronoUnit.SECONDS.between(start, now).toFloat() / total).coerceIn(0f, 1f)
+    }
+    private fun binary(u: TerminalUi, x: Float, y: Float, w: Float, h: Float) {
+        heading(u, "binary", x, y, w, h)
+        val now = LocalDateTime.now()
+        val parts = listOf(now.hour, now.minute, now.second)
+        val colW = (w - 48) / 8f
+        val startX = x + 24
+        var col = 0
+        for ((idx, value) in parts.withIndex()) {
+            if (idx > 0) {
+                val cx = startX + col * colW + colW / 2f
+                u.dot(cx, y + 44 + h * 0.22f, 5f, u.ink.bright)
+                u.dot(cx, y + 44 + h * 0.72f, 5f, u.ink.bright)
+                col++
+            }
+            val digits = value.toString().padStart(2, '0')
+            for (ch in digits) {
+                val cx = startX + col * colW + colW / 2f
+                val top = y + 36f
+                val ledTop = top + 12f
+                val ledBottom = top + h - 26f
+                val gap = (ledBottom - ledTop) / 3f
+                for (bit in 0..3) {
+                    val cy = ledBottom - bit * gap
+                    val on = (ch.digitToInt() and (1 shl bit)) != 0
+                    val pulse = if (on) 0.72f + 0.28f * sin(u.time * 2.6f + col * 0.17f + bit * 0.61f) else 1f
+                    val color = if (on) TerminalUi.withAlpha(u.ink.bright, (110f + 145f * pulse).toInt()) else u.ink.faint
+                    u.dot(cx, cy, colW * 0.26f, color)
+                }
+                col++
+            }
+        }
+    }
+    private fun fortune(u: TerminalUi, x: Float, y: Float, w: Float, h: Float) {
+        heading(u, "fortune", x, y, w, h, t(R.string.tools_fortune_hint))
+        val quotes = fortuneQuotes()
+        val stored = prefs.getInt("fortune_index", LocalDate.now().dayOfYear % quotes.size)
+        val idx = ((stored % quotes.size) + quotes.size) % quotes.size
+        val quote = quotes[idx]
+        var yy = y + 58
+        var line = ""
+        for (word in quote.split(' ')) {
+            val candidate = if (line.isEmpty()) word else "$line $word"
+            if (line.isNotEmpty() && u.textWidth(candidate, 23f) > w - 56) {
+                u.text("\u201c$line\u201d", x + 28, yy, 23f, u.ink.bright, w - 56)
+                yy += 33f
+                line = word
+            } else line = candidate
+        }
+        if (line.isNotEmpty()) u.text("\u201c$line\u201d", x + 28, yy, 23f, u.ink.bright, w - 56)
+        label(u, L10n.text(R.string.tools_fortune_day) + " · #${idx + 1}/${quotes.size}", x + 28, y + h - 46, w - 56, u.ink.dim, 15f)
+        u.hit(t(R.string.tools_fortune_hint), x + 20, y + 56, w - 40, h - 118) { cycleFortune(1) }
+    }
+    private fun cycleFortune(delta: Int) {
+        val quotes = fortuneQuotes()
+        val stored = prefs.getInt("fortune_index", -1)
+        val next = if (stored < 0) 0 else (stored + delta + quotes.size) % quotes.size
+        prefs.edit().putInt("fortune_index", next).apply()
+        host.redraw()
+    }
+    private fun fortuneQuotes(): List<String> {
+        return if (L10n.isRussian) listOf(
+            "Терминал никогда не врёт — он просто не льстит вам.",
+            "Каждый курсор — маленькое обещание.",
+            "Печатай то, что имеешь в виду, а не то, что лезет в строку.",
+            "Логи — как легенды, их пишут выжившие.",
+            "Мигающий курсор — это время, которое не торопится.",
+            "Чёрный — не пустота, а всё, что остаётся после статики.",
+            "Командная строка — диалог с машиной.",
+            "Сделано лучше, чем идеально — даже здесь.",
+            "Каждая строка — маленькое будущее, которое приходит.",
+            "Ошибки — инструкции, написанные твоими ошибками.",
+            "Прошлое — лог, настоящее — мигающий курсор, будущее — пустота.",
+            "Маленькие пиксели, большие чувства.",
+            "Это было скомпилировано в пространстве между коммитами.",
+            "Не гонись за идеалом — ищи ясность.",
+            "Мигающий курсор — терпеливый советчик.",
+            "Спокойный терминал, громкие мысли.",
+            "Жизнь — последовательный ряд команд. Запускай её с любовью.",
+            "Команда, эхо, выход — этого достаточно.",
+            "Машина не знает, как ты чувствуешь себя — и в этом смысл.",
+            "Терпение — переменная, которая всегда true."
+        ) else listOf(
+            "The terminal never lies — it just never flatters.",
+            "Every cursor is a small promise.",
+            "Print what you mean, not what fits the line.",
+            "Logs, like legends, are written by the survivors.",
+            "The blinking cursor is time refusing to hurry.",
+            "Black is not empty — it is what remains after the static clears.",
+            "The command line is a conversation with the machine.",
+            "Done is better than perfect — even here.",
+            "Every line is a small future arriving.",
+            "Errors are instructions your mistakes wrote.",
+            "The past is a log, the present a blinking cursor, the future a blank.",
+            "Small pixels, big feelings.",
+            "This was compiled in the space between commits.",
+            "Do not chase the ideal — chase the clarity.",
+            "The blinking cursor is your patient adviser.",
+            "Quiet terminal, loud thoughts.",
+            "Life is a sequence of typed commands — run it kindly.",
+            "Command, echo, exit — fortune enough.",
+            "The machine does not know how you feel — which is the point.",
+            "Persistence is a variable that is always true."
+        )
     }
     private fun notes(u: TerminalUi, x: Float, y: Float, w: Float, h: Float) {
         heading(u, "notes", x, y, w, h, t(R.string.tools_edit))

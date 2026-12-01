@@ -127,4 +127,10 @@
     <string name="menus_animation_none">off · instant</string>
     <string name="menus_clock_24">24h</string>
     <string name="menus_clock_12">12h</string>
+    <string name="menus_clock_font">clock font</string>
+    <string name="menus_clock_font_value">clock font · %1$s</string>
+    <string name="menus_lines">panel lines</string>
+    <string name="menus_lines_value">panels · %1$s</string>
+    <string name="menus_lock_stat">lock screen stat</string>
+    <string name="menus_lock_stat_value">lock stat · %1$s</string>
 </resources>

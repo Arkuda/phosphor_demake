@@ -83,4 +83,24 @@
     <string name="value_ring">звонок</string>
     <string name="value_vibrate">вибро</string>
     <string name="value_mute">без звука</string>
+    <string name="page_donut">пончик</string>
+    <string name="page_fire">огонь</string>
+    <string name="page_life">жизнь</string>
+    <string name="page_pipes">трубы</string>
+    <string name="page_countdown">отсчёт</string>
+    <string name="page_progress">прогресс</string>
+    <string name="page_binary">бинарный</string>
+    <string name="page_fortune">предсказание</string>
+    <string name="value_block">блок</string>
+    <string name="value_round">круглый</string>
+    <string name="value_led">светодиодный</string>
+    <string name="value_ascii">ascii</string>
+    <string name="value_full">полная</string>
+    <string name="value_quiet">тихая</string>
+    <string name="value_bare">голая</string>
+    <string name="value_none">нет</string>
+    <string name="value_battery">батарея</string>
+    <string name="value_day">день</string>
+    <string name="value_year">год</string>
+    <string name="value_weather">погода</string>
 </resources>

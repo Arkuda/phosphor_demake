@@ -30,7 +30,7 @@ object Inks {
 }
 data class TouchTarget(val rect: RectF, val label: String, val click: () -> Unit, val hold: (() -> Unit)? = null)
 
-class TerminalUi(val canvas: Canvas, val ink: Ink, val width: Float, val height: Float, val time: Float, val fontScale: Float = 1f, val frames: Boolean = true) {
+class TerminalUi(val canvas: Canvas, val ink: Ink, val width: Float, val height: Float, val time: Float, val fontScale: Float = 1f, val frames: Boolean = true, val lines: String = "full") {
     val targets = ArrayList<TouchTarget>()
     val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.MONOSPACE }
     private val shape = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -51,9 +51,11 @@ class TerminalUi(val canvas: Canvas, val ink: Ink, val width: Float, val height:
             shape.style=Paint.Style.STROKE;shape.color=ink.dim;shape.strokeWidth=.9f
             canvas.drawRoundRect(x,y+9,w+x,y+h,4f,4f,shape);shape.style=Paint.Style.FILL
         }
-        val tw=textWidth(title,20f)
-        rect(x+18,y,tw+22,23f,ink.bg);text(title,x+28,y-1,20f,ink.accent)
-        if(right.isNotEmpty()){ val rw=textWidth(right,18f);rect(x+w-rw-27,y,rw+17,23f,ink.bg);text(right,x+w-rw-20,y,18f,ink.dim) }
+        if(lines!="bare"){
+            val tw=textWidth(title,20f)
+            rect(x+18,y,tw+22,23f,ink.bg);text(title,x+28,y-1,20f,ink.accent)
+        }
+        if(right.isNotEmpty()&&lines=="full"){ val rw=textWidth(right,18f);rect(x+w-rw-27,y,rw+17,23f,ink.bg);text(right,x+w-rw-20,y,18f,ink.dim) }
     }
     fun hit(label:String,x:Float,y:Float,w:Float,h:Float,hold:(()->Unit)?=null,click:()->Unit) { targets.add(TouchTarget(RectF(x,y,x+w,y+h),label,click,hold)) }
     fun button(label:String,x:Float,y:Float,w:Float,h:Float=40f,click:()->Unit) {
@@ -64,38 +66,52 @@ class TerminalUi(val canvas: Canvas, val ink: Ink, val width: Float, val height:
         val sheen=(time*.19f%1f)*w
         if(sheen<w*value)rect(x+sheen,y,min(15f,w*value-sheen),h,withAlpha(ink.bright,140))
     }
-    fun clock(value:String,x:Float,y:Float,w:Float,h:Float,color:Int=ink.bright,glow:Boolean=true,blinkColon:Boolean=false,shadow:Boolean=false) {
+    fun clock(value:String,x:Float,y:Float,w:Float,h:Float,color:Int=ink.bright,glow:Boolean=true,blinkColon:Boolean=false,shadow:Boolean=false,style:String="block") {
         if(value.isEmpty()||w<=0f||h<=0f)return
+        if(style=="ascii"){
+            val size=min(h*.8f,w/(value.length*.72f))
+            paint.textSize=size;paint.color=color;paint.clearShadowLayer();paint.textAlign=Paint.Align.CENTER
+            if(glow&&!ink.print)paint.setShadowLayer(10f,0f,0f,withAlpha(color,150))
+            canvas.drawText(value,x+w/2,y+h/2+size*.35f,paint);paint.clearShadowLayer();paint.textAlign=Paint.Align.LEFT
+            return
+        }
         val units=(value.length*4-value.count { it==':' }*2-1).toFloat()
         val offset=if(shadow)min(6f,min(w/units,h/5f)*.22f) else 0f
         val cell=min((w-offset)/units,(h-offset)/5f)
         val ox=x+(w-units*cell-offset)/2
         val colonVisible=!blinkColon||(time*2).toLong()%2L==0L
         // Complete the hard shadow before any foreground blocks, including the colon.
-        if(shadow)clockGlyphs(value,ox+offset,y+offset,cell,if(ink.print)ink.dim else ink.accent,false,colonVisible,false)
-        clockGlyphs(value,ox,y,cell,color,glow,colonVisible,!shadow)
+        if(shadow)clockGlyphs(value,ox+offset,y+offset,cell,if(ink.print)ink.dim else ink.accent,false,colonVisible,false,style)
+        clockGlyphs(value,ox,y,cell,color,glow,colonVisible,!shadow,style)
     }
-    private fun clockGlyphs(value:String,x:Float,y:Float,cell:Float,color:Int,glow:Boolean,colonVisible:Boolean,printShadow:Boolean) {
+    private fun clockGlyphs(value:String,x:Float,y:Float,cell:Float,color:Int,glow:Boolean,colonVisible:Boolean,printShadow:Boolean,style:String) {
         var dx=x
         for(ch in value){
             if(ch==':') {
                 if(colonVisible){
-                    block(dx,y+cell,cell,cell,color,glow,printShadow)
-                    block(dx,y+3*cell,cell,cell,color,glow,printShadow)
+                    block(dx,y+cell,cell,cell,color,glow,printShadow,style)
+                    block(dx,y+3*cell,cell,cell,color,glow,printShadow,style)
                 }
                 dx+=2*cell
                 continue
             }
             val glyph=CLOCK_GLYPHS[ch] ?: CLOCK_GLYPHS['0']!!
-            for(row in 0..4)for(col in 0..2)if(glyph[row][col]=='1')block(dx+col*cell,y+row*cell,cell,cell,color,glow,printShadow)
+            for(row in 0..4)for(col in 0..2)if(glyph[row][col]=='1')block(dx+col*cell,y+row*cell,cell,cell,color,glow,printShadow,style)
             dx+=4*cell
         }
     }
-    private fun block(x:Float,y:Float,w:Float,h:Float,color:Int,glow:Boolean,printShadow:Boolean) {
+    private fun block(x:Float,y:Float,w:Float,h:Float,color:Int,glow:Boolean,printShadow:Boolean,style:String) {
         shape.color=color;shape.style=Paint.Style.FILL
-        if(glow&&!ink.print){shape.setShadowLayer(9f,0f,0f,withAlpha(color,150));canvas.drawRect(x,y,x+w,y+h,shape);shape.clearShadowLayer()}
-        if(printShadow&&ink.print){shape.color=withAlpha(ink.accent,65);canvas.drawRect(x+4,y+5,x+w+4,y+h+5,shape);shape.color=color}
-        canvas.drawRect(x,y,x+w,y+h,shape)
+        if(glow&&!ink.print){shape.setShadowLayer(9f,0f,0f,withAlpha(color,150));drawCell(x,y,w,h,style);shape.clearShadowLayer()}
+        if(printShadow&&ink.print){shape.color=withAlpha(ink.accent,65);drawCell(x+4,y+5,w,h,style);shape.color=color}
+        drawCell(x,y,w,h,style)
+    }
+    private fun drawCell(x:Float,y:Float,w:Float,h:Float,style:String) {
+        when(style){
+            "round" -> canvas.drawRoundRect(x+1.2f,y+1.2f,x+w-1.2f,y+h-1.2f,min(w,h)*.3f,min(w,h)*.3f,shape)
+            "led" -> canvas.drawCircle(x+w/2,y+h/2,min(w,h)*.36f,shape)
+            else -> canvas.drawRect(x,y,x+w,y+h,shape)
+        }
     }
     companion object {
         fun withAlpha(color:Int,alpha:Int)=(color and 0x00ffffff) or (alpha.coerceIn(0,255) shl 24)

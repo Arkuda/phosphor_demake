@@ -178,4 +178,15 @@
     <string name="tools_calc_divide_zero">Cannot divide by zero</string>
     <string name="tools_calc_missing_bracket">Missing closing bracket</string>
     <string name="tools_calc_number_expected">Enter a number</string>
+    <string name="tools_days_left">days left</string>
+    <string name="tools_target_date">until %1$s</string>
+    <string name="tools_set_target">set target date</string>
+    <string name="tools_clear_target">reset date</string>
+    <string name="tools_date_error">Enter a valid date (yyyy-mm-dd)</string>
+    <string name="tools_progress_day">today</string>
+    <string name="tools_progress_week">week</string>
+    <string name="tools_progress_month">month</string>
+    <string name="tools_progress_year">year</string>
+    <string name="tools_fortune_hint">tap for another</string>
+    <string name="tools_fortune_day">fortune</string>
 </resources>

@@ -62,6 +62,14 @@ object L10n {
         "battery" -> text(R.string.page_battery)
         "storage" -> text(R.string.page_storage)
         "fetch" -> text(R.string.page_fetch)
+        "donut" -> text(R.string.page_donut)
+        "fire" -> text(R.string.page_fire)
+        "life" -> text(R.string.page_life)
+        "pipes" -> text(R.string.page_pipes)
+        "countdown" -> text(R.string.page_countdown)
+        "progress" -> text(R.string.page_progress)
+        "binary" -> text(R.string.page_binary)
+        "fortune" -> text(R.string.page_fortune)
         else -> key
     }
     fun actionName(key: String): String = when (key) {
@@ -115,6 +123,18 @@ object L10n {
         "ring", "sound" -> text(R.string.value_ring)
         "vibr", "vibrate" -> text(R.string.value_vibrate)
         "mute", "silent" -> text(R.string.value_mute)
+        "block" -> text(R.string.value_block)
+        "round" -> text(R.string.value_round)
+        "led" -> text(R.string.value_led)
+        "ascii" -> text(R.string.value_ascii)
+        "full" -> text(R.string.value_full)
+        "quiet" -> text(R.string.value_quiet)
+        "bare" -> text(R.string.value_bare)
+        "none" -> text(R.string.value_none)
+        "battery" -> text(R.string.value_battery)
+        "day" -> text(R.string.value_day)
+        "year" -> text(R.string.value_year)
+        "weather" -> text(R.string.value_weather)
         else -> key
     }
 }

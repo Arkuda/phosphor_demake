@@ -195,7 +195,7 @@ class MainActivity : Activity(), LauncherHost {
             }
         }
     }
-    private fun choosePage(done:(String)->Unit) { val kinds=listOf("dashboard","weather","inbox","monitor","zen","art","agenda","media","apps","favorites","today","notes","todo","pomodoro","calc","world","sky","battery","storage","fetch");choose(L10n.text(R.string.menus_page_type),kinds.map(L10n::pageName)){done(kinds[it])} }
+    private fun choosePage(done:(String)->Unit) { val kinds=listOf("dashboard","weather","inbox","monitor","zen","art","agenda","media","apps","favorites","today","notes","todo","pomodoro","calc","world","sky","battery","storage","fetch","donut","fire","life","pipes","countdown","progress","binary","fortune");choose(L10n.text(R.string.menus_page_type),kinds.map(L10n::pageName)){done(kinds[it])} }
     fun appMenu(app:AppEntry) {
         choose(app.label,listOf(L10n.text(if(dock.isPinned(app))R.string.menus_unpin else R.string.menus_pin),L10n.text(if(favorites.isFavorite(app))R.string.menus_unfavorite else R.string.menus_favorite),L10n.text(R.string.menus_app_info),L10n.text(R.string.menus_uninstall))){ n->when(n){
             0->dock.togglePin(app)
@@ -221,6 +221,8 @@ class MainActivity : Activity(), LauncherHost {
             L10n.text(R.string.menus_lock_screen),L10n.text(R.string.menus_default_launcher),
             L10n.text(R.string.menus_about_privacy),L10n.text(R.string.menus_dock_apps),
             L10n.text(R.string.menus_calendar_events),L10n.text(R.string.menus_open_favorites),
+            L10n.text(R.string.menus_clock_font_value,L10n.valueName(prefs.getString("clockFont","block")!!)),
+            L10n.text(R.string.menus_lines_value,L10n.valueName(prefs.getString("lines","full")!!)),
         )) { n->when(n){
             0->choose(L10n.text(R.string.menus_language),listOf(L10n.text(R.string.menus_language_english),L10n.text(R.string.menus_language_russian))) { index ->
                 prefs.edit().putString("language",if(index==1)"ru" else "en").apply()
@@ -250,6 +252,8 @@ class MainActivity : Activity(), LauncherHost {
             17->dock.settings()
             18->openAgenda()
             19->terminal.showPage("favorites")
+            20->{val a=listOf("block","round","led","ascii");choose(L10n.text(R.string.menus_clock_font),a.map(L10n::valueName)){prefs.edit().putString("clockFont",a[it]).apply()}}
+            21->{val a=listOf("full","quiet","bare");choose(L10n.text(R.string.menus_lines),a.map(L10n::valueName)){prefs.edit().putString("lines",a[it]).apply()}}
         }}
     }
     fun artSettings() {
@@ -323,7 +327,7 @@ class MainActivity : Activity(), LauncherHost {
         }.setPositiveButton(L10n.text(R.string.common_save)){_,_->prefs.edit().putString("quick",JSONArray(chosen).toString()).apply()}.setNegativeButton(L10n.text(R.string.common_cancel),null).create();d.setOnShowListener{styleDialog(d)};d.show()
     }
     private fun lockSettings() {
-        choose(L10n.text(R.string.menus_live_wallpaper),listOf(L10n.text(R.string.menus_set_wallpaper),L10n.text(R.string.menus_theme_value,L10n.valueName(prefs.getString("lockTheme","match")!!)),L10n.text(R.string.menus_clock_value,L10n.onOff(prefs.getBoolean("lockClock",true))),L10n.text(R.string.menus_weather_value,L10n.onOff(prefs.getBoolean("lockWeather",true))),L10n.text(R.string.menus_battery_value,L10n.onOff(prefs.getBoolean("lockBattery",true))),L10n.text(R.string.menus_event_value,L10n.onOff(prefs.getBoolean("lockEvent",true))),L10n.text(R.string.menus_notifications_value,L10n.onOff(prefs.getBoolean("lockNotifications",true))))){n->when(n){
+        choose(L10n.text(R.string.menus_live_wallpaper),listOf(L10n.text(R.string.menus_set_wallpaper),L10n.text(R.string.menus_theme_value,L10n.valueName(prefs.getString("lockTheme","match")!!)),L10n.text(R.string.menus_clock_value,L10n.onOff(prefs.getBoolean("lockClock",true))),L10n.text(R.string.menus_weather_value,L10n.onOff(prefs.getBoolean("lockWeather",true))),L10n.text(R.string.menus_battery_value,L10n.onOff(prefs.getBoolean("lockBattery",true))),L10n.text(R.string.menus_event_value,L10n.onOff(prefs.getBoolean("lockEvent",true))),L10n.text(R.string.menus_notifications_value,L10n.onOff(prefs.getBoolean("lockNotifications",true))),L10n.text(R.string.menus_lock_stat_value,L10n.valueName(prefs.getString("lockStat","none")!!)))){n->when(n){
             0->{
                 val d=dialogBuilder(L10n.text(R.string.menus_android_clock))
                     .setMessage(L10n.text(R.string.menus_wallpaper_instructions))
@@ -332,7 +336,7 @@ class MainActivity : Activity(), LauncherHost {
                 d.setOnShowListener{styleDialog(d)};d.show()
             }
             1->{val a=listOf("match")+Inks.all.map{it.name};choose(L10n.text(R.string.menus_lock_theme),a.map(L10n::valueName)){prefs.edit().putString("lockTheme",a[it]).apply()}}
-            else->{val key=listOf("lockClock","lockWeather","lockBattery","lockEvent","lockNotifications")[n-2];prefs.edit().putBoolean(key,!prefs.getBoolean(key,true)).apply()}
+            else->{if(n==7){val a=listOf("none","battery","day","year","weather");choose(L10n.text(R.string.menus_lock_stat),a.map(L10n::valueName)){prefs.edit().putString("lockStat",a[it]).apply()}} else {val key=listOf("lockClock","lockWeather","lockBattery","lockEvent","lockNotifications")[n-2];prefs.edit().putBoolean(key,!prefs.getBoolean(key,true)).apply()}}
         }}
     }
 }

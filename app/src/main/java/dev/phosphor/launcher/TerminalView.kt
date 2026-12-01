@@ -36,6 +36,7 @@ class TerminalView(private val host:MainActivity):View(host) {
         set(value){cancelMotion();scrollOffset=value.coerceAtLeast(0f)}
     private var transientPage:String?=null
     private val tools=Tools(host)
+    private val eyeCandy=EyeCandy()
     private val calendarWidget=CalendarWidget(host)
     private val crtEffect=CrtEffect()
     private val scroller=OverScroller(host)
@@ -120,7 +121,7 @@ class TerminalView(private val host:MainActivity):View(host) {
         val saved=canvas.save();canvas.scale(scale,scale)
         val t=SystemClock.uptimeMillis()/1000f
         val font=when(host.prefs.getString("textSize","medium")){"small"->.9f;"large"->1.12f;"xl"->1.27f;else->1f}
-        val u=TerminalUi(canvas,ink,540f,logicalHeight,t,font,host.prefs.getBoolean("frames",true))
+        val u=TerminalUi(canvas,ink,540f,logicalHeight,t,font,host.prefs.getBoolean("frames",true),host.prefs.getString("lines","full") ?: "full")
         ambience(u)
         val pages=host.pages();pageIndex=pageIndex.coerceIn(0,pages.lastIndex)
         val page=if(drawer)"apps" else transientPage?:pages[pageIndex]
@@ -143,6 +144,7 @@ class TerminalView(private val host:MainActivity):View(host) {
                 "apps"->{u.text(L10n.text(R.string.term_search_apps_hint),27f,y,20f,ink.dim);u.hit(L10n.text(R.string.term_search_apps),16f,y,508f,48f){host.drawer(true)};drawApps(u,y+52,h-55)}
                 "favorites"->drawFavorites(u,y,h)
                 "today"->{clock(u,y,h*.19f);calendar(u,16f,y+h*.22f,508f,h*.34f);calendarWidget.draw(u,16f,y+h*.59f,508f,h*.4f)}
+                "donut","fire","life","pipes"->eyeCandy.draw(page,u,16f,y,508f,h)
                 else->tools.draw(page,u,16f,y,508f,h)
             }
         }
@@ -173,7 +175,7 @@ class TerminalView(private val host:MainActivity):View(host) {
     private fun clock(u:TerminalUi,y:Float,h:Float) {
         val now=LocalDateTime.now();val is24=host.prefs.getBoolean("clock24",true)
         val value=now.format(DateTimeFormatter.ofPattern(if(is24)"HH:mm" else "hh:mm"))
-        val clockH=min(120f,h*.61f);u.clock(value,52f,y+6f,405f,clockH,blinkColon=true,shadow=true)
+        val clockH=min(120f,h*.61f);u.clock(value,52f,y+6f,405f,clockH,blinkColon=true,shadow=true,style=host.prefs.getString("clockFont","block") ?: "block")
         u.text(now.format(DateTimeFormatter.ofPattern("ss")),472f,y+clockH-21,20f,u.ink.accent)
         if(!is24)u.text(L10n.text(if(now.hour<12)R.string.term_am else R.string.term_pm),474f,y+20f,16f,u.ink.dim)
         val date=now.format(dateFormatter).lowercase(L10n.locale)

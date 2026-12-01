@@ -83,4 +83,24 @@
     <string name="value_ring">ring</string>
     <string name="value_vibrate">vibrate</string>
     <string name="value_mute">mute</string>
+    <string name="page_donut">donut</string>
+    <string name="page_fire">fire</string>
+    <string name="page_life">life</string>
+    <string name="page_pipes">pipes</string>
+    <string name="page_countdown">countdown</string>
+    <string name="page_progress">progress</string>
+    <string name="page_binary">binary</string>
+    <string name="page_fortune">fortune</string>
+    <string name="value_block">block</string>
+    <string name="value_round">round</string>
+    <string name="value_led">led</string>
+    <string name="value_ascii">ascii</string>
+    <string name="value_full">full</string>
+    <string name="value_quiet">quiet</string>
+    <string name="value_bare">bare</string>
+    <string name="value_none">none</string>
+    <string name="value_battery">battery</string>
+    <string name="value_day">day</string>
+    <string name="value_year">year</string>
+    <string name="value_weather">temperature</string>
 </resources>
