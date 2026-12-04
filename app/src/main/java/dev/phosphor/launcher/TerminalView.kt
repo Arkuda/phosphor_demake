@@ -290,18 +290,23 @@ class TerminalView(private val host:MainActivity):View(host) {
         u.panel(L10n.text(R.string.term_wx),x,y,w,h)
         val city=weather?.city?:host.prefs.getString("weather_city","")?.takeIf{it.isNotBlank()}?:L10n.text(R.string.term_location_off)
         u.text(city,x+86,y,18f,u.ink.dim,w-150)
-        val forest=style==WeatherArtStyle.FOREST_LAKE || style==WeatherArtStyle.FOREST_LAKE_TRUE_ASCII
-        val fg=if(forest)0xffe6efff.toInt() else u.ink.fg
-        val bright=if(forest)0xfff6fbff.toInt() else u.ink.bright
-        val dim=if(forest)0xffbad0e6.toInt() else u.ink.dim
-        val accent=if(forest)0xff9ed4ff.toInt() else u.ink.accent
-        if(forest){
-            WeatherArtwork.draw(u,x+8,y+24,w-16,max(1f,h-32),weather,style)
-            u.rect(x+8,y+24,w-16,100f,0x70040a12)
+        val reef=style==WeatherArtStyle.REEF
+        val full=style==WeatherArtStyle.FOREST_LAKE || style==WeatherArtStyle.FOREST_LAKE_TRUE_ASCII || reef
+        val artworkScrim=if(reef)0 else 0x040a12
+        val artworkInk=full && (!reef || u.ink.print)
+        val fg=if(artworkInk)0xffe6efff.toInt() else u.ink.fg
+        val bright=if(artworkInk)0xfff6fbff.toInt() else u.ink.bright
+        val dim=if(artworkInk)0xffbad0e6.toInt() else u.ink.dim
+        val accent=if(artworkInk)0xff9ed4ff.toInt() else u.ink.accent
+        if(full){
+            val artHeight=max(1f,h-32)
+            if(reef) ClownfishReefRenderer.draw(u,x+8,y+24,w-16,artHeight,weather,100f,if(weather==null)53f else 32f)
+            else WeatherArtwork.draw(u,x+8,y+24,w-16,artHeight,weather,style)
+            u.rect(x+8,y+24,w-16,100f,0x70000000 or artworkScrim)
         }
         if(weather==null){
-            if(!forest)WeatherArtwork.draw(u,x+8,y+76,w-16,max(1f,h-130),null,style)
-            if(forest)u.rect(x+8,y+h-61,w-16,53f,0x80040a12.toInt()) else u.rect(x+9,y+26,w-18,46f,u.ink.bg)
+            if(!full)WeatherArtwork.draw(u,x+8,y+76,w-16,max(1f,h-130),null,style)
+            if(full)u.rect(x+8,y+h-61,w-16,53f,0x80000000.toInt() or artworkScrim) else u.rect(x+9,y+26,w-18,46f,u.ink.bg)
             u.text(L10n.text(if(host.prefs.getString("weather_city","").isNullOrBlank())R.string.term_weather_not_configured else R.string.term_forecast_unavailable),x+16,y+29,20f,fg,w-32)
             u.text(host.device.weatherStatus,x+16,y+h-48,16f,dim,w-32)
             u.text(L10n.text(R.string.term_choose_city_button),x+16,y+h-27,17f,accent,w-32)
@@ -310,19 +315,19 @@ class TerminalView(private val host:MainActivity):View(host) {
             return
         }
         val infoH=if(large)120f else 100f
-        if(forest)u.rect(x+8,y+h-40,w-16,32f,0x80040a12.toInt())
+        if(full)u.rect(x+8,y+h-40,w-16,32f,0x80000000.toInt() or artworkScrim)
         if(style==WeatherArtStyle.LANDSCAPE)SkyRenderer.draw(u,x+8,y+28,w-16,h-73,weather)
-        if(!forest)u.rect(x+9,y+24,min(185f,w*.42f),infoH,u.ink.bg)
+        if(!full)u.rect(x+9,y+24,min(185f,w*.42f),infoH,u.ink.bg)
         u.text(SkyRenderer.description(weather.code),x+17,y+26,18f,bright,205f)
         val temperature=temp(weather.temperature)
         val tempWidth=if(temperature<=-10)125f else 85f
         u.clock(temperature.toString(),x+17,y+49,tempWidth,57f,bright)
         u.text("°${host.prefs.getString("units","c")?.uppercase(Locale.ROOT)}",x+24+tempWidth,y+55,20f,accent)
-        u.text(L10n.text(R.string.term_weather_feels,temp(weather.feels),weather.humidity),if(forest)x+235 else x+17,if(forest)y+76 else y+113,18f,fg,if(forest)w-250 else 220f)
+        u.text(L10n.text(R.string.term_weather_feels,temp(weather.feels),weather.humidity),if(full)x+235 else x+17,if(full)y+76 else y+113,18f,fg,if(full)w-250 else 220f)
         val imperial=host.prefs.getString("units","c")=="f"
         val wind=(weather.wind*(if(imperial).621371 else 1.0)).roundToInt()
-        u.text(L10n.text(if(imperial)R.string.term_weather_wind_miles else R.string.term_weather_wind_km,wind),if(forest)x+235 else x+17,if(forest)y+100 else y+135,18f,dim)
-        if(style!=WeatherArtStyle.LANDSCAPE&&!forest)WeatherArtwork.draw(u,x+225,y+66,w-241,max(1f,h-116),weather,style)
+        u.text(L10n.text(if(imperial)R.string.term_weather_wind_miles else R.string.term_weather_wind_km,wind),if(full)x+235 else x+17,if(full)y+100 else y+135,18f,dim)
+        if(style!=WeatherArtStyle.LANDSCAPE&&!full)WeatherArtwork.draw(u,x+225,y+66,w-241,max(1f,h-116),weather,style)
         for(i in 0..2){
             val date=weather.dailyDates.getOrNull(i)
             val day=try{LocalDate.parse(date).format(weekdayFormatter).lowercase(L10n.locale)}catch(e:Exception){"—"}
@@ -342,7 +347,7 @@ class TerminalView(private val host:MainActivity):View(host) {
             cached->weatherCachedLabel
             else->weatherUpdatedLabel
         }
-        u.text(status,x+w-260,y+47,13f,if(cached&&!host.device.weatherRefreshing){if(forest)0xffffc46b.toInt() else u.ink.warn}else dim,250f)
+        u.text(status,x+w-260,y+47,13f,if(cached&&!host.device.weatherRefreshing){if(full)0xffffc46b.toInt() else u.ink.warn}else dim,250f)
         u.hit(L10n.text(R.string.term_weather_settings),x,y,w,h){host.weatherSettings()}
         weatherRefresh(u,x+w-54,y-12)
     }

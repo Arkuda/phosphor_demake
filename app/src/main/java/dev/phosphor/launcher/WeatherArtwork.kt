@@ -9,7 +9,8 @@ enum class WeatherArtStyle(val key: String, private val labelResource: Int) {
     POSTCARD("postcard", R.string.art_style_postcard),
     ORBITAL("orbital", R.string.art_style_orbital),
     FOREST_LAKE("forest_lake", R.string.art_style_forest_lake),
-    FOREST_LAKE_TRUE_ASCII("forest_lake_true_ascii", R.string.art_style_forest_lake_true_ascii);
+    FOREST_LAKE_TRUE_ASCII("forest_lake_true_ascii", R.string.art_style_forest_lake_true_ascii),
+    REEF("reef", R.string.art_style_reef);
 
     val label: String get() = L10n.text(labelResource)
 
@@ -20,6 +21,7 @@ enum class WeatherArtStyle(val key: String, private val labelResource: Int) {
             ORBITAL.key -> ORBITAL
             FOREST_LAKE.key -> FOREST_LAKE
             FOREST_LAKE_TRUE_ASCII.key -> FOREST_LAKE_TRUE_ASCII
+            REEF.key -> REEF
             else -> LANDSCAPE
         }
     }
@@ -127,6 +129,10 @@ object WeatherArtwork {
             ForestLakeTrueAsciiRenderer.draw(u, x, y, w, h, weather)
             return
         }
+        if (style == WeatherArtStyle.REEF) {
+            ClownfishReefRenderer.draw(u, x, y, w, h, weather)
+            return
+        }
         val condition = condition(weather?.code)
         val night = weather?.isDay == false
         val columns = when (style) {
@@ -215,7 +221,7 @@ object WeatherArtwork {
                 val caption = condition.caption
                 text(u, caption, (23 - caption.length) / 2f, 10, cell, line, baseline, u.ink.fg)
             }
-            WeatherArtStyle.LANDSCAPE, WeatherArtStyle.FOREST_LAKE, WeatherArtStyle.FOREST_LAKE_TRUE_ASCII -> Unit
+            WeatherArtStyle.LANDSCAPE, WeatherArtStyle.FOREST_LAKE, WeatherArtStyle.FOREST_LAKE_TRUE_ASCII, WeatherArtStyle.REEF -> Unit
         }
         c.restoreToCount(save)
     }
