@@ -291,9 +291,10 @@ class TerminalView(private val host:MainActivity):View(host) {
         val city=weather?.city?:host.prefs.getString("weather_city","")?.takeIf{it.isNotBlank()}?:L10n.text(R.string.term_location_off)
         u.text(city,x+86,y,18f,u.ink.dim,w-150)
         val reef=style==WeatherArtStyle.REEF
-        val full=style==WeatherArtStyle.FOREST_LAKE || style==WeatherArtStyle.FOREST_LAKE_TRUE_ASCII || reef
-        val artworkScrim=if(reef)0 else 0x040a12
-        val artworkInk=full && (!reef || u.ink.print)
+        val darkScene=reef || style==WeatherArtStyle.WINTER_FOREST
+        val full=style==WeatherArtStyle.FOREST_LAKE || style==WeatherArtStyle.FOREST_LAKE_TRUE_ASCII || darkScene
+        val artworkScrim=if(darkScene)0 else 0x040a12
+        val artworkInk=full && (!darkScene || u.ink.print)
         val fg=if(artworkInk)0xffe6efff.toInt() else u.ink.fg
         val bright=if(artworkInk)0xfff6fbff.toInt() else u.ink.bright
         val dim=if(artworkInk)0xffbad0e6.toInt() else u.ink.dim

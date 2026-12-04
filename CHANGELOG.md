@@ -1,5 +1,11 @@
 # Phosphor — independent Android implementation
 
+## 1.7.6 — winter forest and a curated ASCII gallery
+
+- Added **Winter forest** (RU: **«Зимний лес»**) as an ASCII weather style: a quiet snowy clearing with a campfire that lights the snow as it flickers, and slow-moving snow and embers. It plays silently on the dashboard, weather page and Zen, even without a forecast.
+- Refreshed the offline [ascii.rest](https://ascii.rest/) gallery to 28 handpicked scenes, including Snow Train, Saturn Rise, Lake Pichola and Jungle Falls. Removed the donut, logos and other demos from the gallery. If your selected piece was removed, Art and Zen show Night Coast.
+- Android version: 1.7.6 / versionCode 14.
+
 ## 1.7.5 — clownfish reef weather scene
 
 - Added **Clownfish reef** (RU: **«Риф и рыбка»**) as the seventh ASCII weather style for the home widget, weather page and Zen. Choose it via **◆ phosphor → weather / location → ASCII weather**.

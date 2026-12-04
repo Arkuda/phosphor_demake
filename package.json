@@ -9,7 +9,7 @@
     "build:ascii": "node scripts/build-ascii.ts"
   },
   "devDependencies": {
-    "ascii.rest": "0.4.0",
+    "ascii.rest": "https://codeload.github.com/bas3line/ascii/tar.gz/5f46144f3071fa83353db60fa50902520ae1eabc",
     "esbuild": "0.25.10"
   }
 }

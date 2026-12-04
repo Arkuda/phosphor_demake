@@ -1,6 +1,6 @@
 import { catalogue } from "phosphor:catalog";
 import { mount } from "phosphor:mount";
-import type { Frame, Piece } from "ascii.rest";
+import type { Frame, Piece } from "../node_modules/ascii.rest/src/types.ts";
 
 // Both virtual imports are resolved by build-ascii.ts to pinned local modules.
 const pieces: Record<string, Piece> = catalogue;
