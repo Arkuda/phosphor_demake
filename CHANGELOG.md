@@ -1,5 +1,11 @@
 # Phosphor — independent Android implementation
 
+## 1.7.5 — clownfish reef weather scene
+
+- Added **Clownfish reef** (RU: **«Риф и рыбка»**) as the seventh ASCII weather style for the home widget, weather page and Zen. Choose it via **◆ phosphor → weather / location → ASCII weather**.
+- The clownfish from [ascii-reef](https://github.com/SysAdminDoc/ascii-reef) swims and turns in depth, approaches the glass, then retreats to the anemone. The reef has a black background and leaves the launcher theme unchanged.
+- Android version: 1.7.5 / versionCode 13.
+
 ## 1.7.4 — terminal-launcher parity
 
 - New pages via the page editor: **donut** (rotating torus), **fire** (animated hearth simulation), **life** (Conway), **pipes** (streaming pipes), and countdown / progress (today, week, month, year) / binary clock / fortune for the editor pages. Default page list is unchanged; all eight are opt-in through **pages → add page**.

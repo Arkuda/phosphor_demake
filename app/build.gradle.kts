@@ -6,8 +6,8 @@ android {
         applicationId = "dev.phosphor.launcher"
         minSdk = 26
         targetSdk = 35
-        versionCode = 12
-        versionName = "1.7.4"
+        versionCode = 13
+        versionName = "1.7.5"
     }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }

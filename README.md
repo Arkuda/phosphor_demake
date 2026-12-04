@@ -4,6 +4,8 @@
 
 **[Скачать APK](https://github.com/Arkuda/phosphor_demake/releases/latest/download/app-debug.apk)** · [Все релизы](https://github.com/Arkuda/phosphor_demake/releases) · [История изменений](CHANGELOG.md)
 
+**1.7.5:** седьмой стиль ASCII-погоды — **«Риф и рыбка»**. Рыбка-клоун из [ascii-reef](https://github.com/SysAdminDoc/ascii-reef) плавает на чёрном фоне, не меняя тему лаунчера. Выбирается в **weather / location → ASCII weather**.
+
 **1.7.4:** восемь новых опциональных страниц и три настройки. Новые страницы (donut, fire, life, pipes, countdown, progress, binary, fortune) добавляются через редактор страниц и не меняют список по умолчанию. Появились шрифты часов (block / round / led / ascii), уровни панелей (full / quiet / bare) и необязательная величина на экране блокировки (battery / day / year / weather, по умолчанию скрыта).
 
 **1.7.3:** приложения в избранном можно переставлять. Список и сетка переключаются прямо на странице избранного.
