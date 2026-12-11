@@ -65,9 +65,11 @@ captures/*
 !captures/weather-styles-selector-en.png
 !captures/weather-styles-original-home.png
 !captures/weather-styles-true-ascii-home.png
+!captures/voicenote-dialog-listening.png
 !captures/release-1.7-upgrade-notes.png
 !captures/release-1.7-weather-styles.png
 !captures/release-1.7-true-ascii-home.png
 !captures/hotfix-1.7.1-original-home.png
 !captures/hotfix-1.7.1-true-ascii-home.png
 node_modules/
+build-tmp/

@@ -50,6 +50,13 @@ class TerminalView(private val host:MainActivity):View(host) {
     private var downInAppList=false
     private var scrollDragging=false
     private var gestureAxis=0
+    private var quickVisible=false
+    private var quickScroll=0f
+    private var quickMaxScroll=0f
+    private var quickLeft=0f;private var quickRight=0f;private var quickTop=0f;private var quickBottom=0f
+    private var downInQuick=false
+    private var quickDragging=false
+    private val quickScroller=OverScroller(host)
     private var suppressClick=false
     private var gestureCancelled=true
     private val iconBounds=RectF()
@@ -102,13 +109,14 @@ class TerminalView(private val host:MainActivity):View(host) {
     fun close(){cancelMotion();tools.close()}
     fun home(){host.finishPageTransition();transientPage=null;pageIndex=0;drawerScroll=0f;invalidate()}
     fun showPage(page:String){transientPage=page;host.drawer(false);invalidate()}
+    fun voiceNoteToNotes(text:String){tools.insertVoiceNote(text);showPage("notes")}
     fun finishPreview(){host.finishPageTransition();cancelMotion();transientPage=null}
     fun quickNames():List<String> {
         val raw=host.prefs.getString("quick","")?:""
         if(raw!=quickSource) {
             quickSource=raw
-            quickCache=try {val a=JSONArray(raw);List(min(7,a.length())){a.getString(it)}}
-            catch(e:Exception){listOf("torch","wifi","bluetooth","sound","do not disturb","location","battery saver")}
+            quickCache=try {val a=JSONArray(raw);List(min(10,a.length())){a.getString(it)}}
+            catch(e:Exception){listOf("torch","wifi","bluetooth","sound","do not disturb","location","battery saver","voicenote")}
         }
         return quickCache
     }
@@ -128,6 +136,7 @@ class TerminalView(private val host:MainActivity):View(host) {
         val isAppList=page=="apps"||page=="favorites"
         if(appListVisible && !isAppList)cancelMotion()
         appListVisible=isAppList
+        quickVisible=false
         header(u,page)
         host.art.beginFrame()
         if(drawer)drawApps(u,108f,logicalHeight-150f) else {
@@ -367,12 +376,34 @@ class TerminalView(private val host:MainActivity):View(host) {
     }
     private fun quick(u:TerminalUi,x:Float,y:Float,w:Float,h:Float) {
         val actions=quickNames();val d=host.device;u.panel(L10n.text(R.string.term_quick),x,y,w,h,L10n.text(R.string.common_edit))
-        val gap=min(25f,(h-30)/max(1,actions.size))
-        actions.forEachIndexed{i,name->val state=when(name){"torch"->if(d.torch)"on" else "off";"wifi"->if(d.wifi)"on" else "off";"bluetooth"->if(d.bluetooth)"on" else "off";"sound"->when(d.sound){"sound"->"ring";"vibrate"->"vibr";"silent"->"mute";else->"—"};"do not disturb"->if(d.dnd)"on" else "off";"location"->if(d.location)"on" else "off";"battery saver"->if(d.saver)"on" else "off";else->"↗"}
-            val yy=y+27+i*gap;val on=state!="off" && state!="mute" && state!="—"
+        val rowH=44f*u.fontScale
+        val top=y+30f;val bottom=y+h-6f
+        val contentH=bottom-top
+        quickVisible=true;quickLeft=x+2f;quickRight=x+w-2f;quickTop=top;quickBottom=bottom
+        quickMaxScroll=max(0f,actions.size*rowH-contentH)
+        quickScroll=quickScroll.coerceIn(0f,quickMaxScroll)
+        val saved=u.canvas.save()
+        u.canvas.clipRect(x+2f,top,x+w-4f,bottom)
+        actions.forEachIndexed{i,name->
+            val state=when(name){"torch"->if(d.torch)"on" else "off";"wifi"->if(d.wifi)"on" else "off";"bluetooth"->if(d.bluetooth)"on" else "off";"sound"->when(d.sound){"sound"->"ring";"vibrate"->"vibr";"silent"->"mute";else->"—"};"do not disturb"->if(d.dnd)"on" else "off";"location"->if(d.location)"on" else "off";"battery saver"->if(d.saver)"on" else "off";else->"↗"}
+            val yy=top+i*rowH-quickScroll
+            val hitTop=max(top,yy);val hitBottom=min(bottom,yy+rowH)
+            if(hitBottom<=hitTop)return@forEachIndexed
+            val on=state!="off" && state!="mute" && state!="—"
             val label=L10n.actionName(name);val stateLabel=L10n.valueName(state)
-            u.text(if(on)"●" else "○",x+6,yy,16f,if(on)u.ink.accent else u.ink.dim);u.text(label,x+29,yy,18f,if(on)u.ink.fg else u.ink.dim,w-85);u.text(stateLabel,x+w-54,yy,18f,if(on)u.ink.accent else u.ink.dim,51f)
-            u.hit(L10n.text(R.string.term_action_state,label,stateLabel),x+2,yy-2,w-4,gap){host.quick(name)}
+            val ty=yy+(rowH-20f*u.fontScale)/2f
+            if(i%2==0)u.rect(x+4f,yy+1f,w-8f,rowH-3f,TerminalUi.withAlpha(u.ink.dim,26))
+            u.dot(x+14f,yy+rowH/2f,3f,if(on)u.ink.accent else u.ink.dim)
+            val sw=u.textWidth(stateLabel,18f)
+            val right=x+w-(if(quickMaxScroll>0f)22f else 14f)
+            u.text(label,x+30f,ty,20f,if(on)u.ink.fg else u.ink.dim,right-sw-8f-(x+30f))
+            u.text(stateLabel,right-sw,ty,18f,if(on)u.ink.accent else u.ink.dim)
+            u.hit(L10n.text(R.string.term_action_state,label,stateLabel),x+2f,hitTop,w-4f,hitBottom-hitTop){host.quick(name)}
+        }
+        u.canvas.restoreToCount(saved)
+        if(quickMaxScroll>0f){
+            val thumbH=max(24f,contentH*contentH/(actions.size*rowH))
+            u.rect(x+w-9f,top+(contentH-thumbH)*(quickScroll/quickMaxScroll),3f,thumbH,u.ink.dim)
         }
         u.hit(L10n.text(R.string.term_edit_quick),x+w-72,y-3,72f,28f){host.settings()}
     }
@@ -549,14 +580,19 @@ class TerminalView(private val host:MainActivity):View(host) {
         else for(i in 0..800)u.dot((i*83.17f)%540,(i*67.31f)%logicalHeight,.45f,TerminalUi.withAlpha(u.ink.dim,28))
     }
     private fun ripple(u:TerminalUi){val elapsed=(SystemClock.uptimeMillis()-rippleTime)/1000f;if(elapsed in 0f..0.6f){for(i in 0..47){val a=i*PI/24;u.dot(rippleX+cos(a).toFloat()*elapsed*150,rippleY+sin(a).toFloat()*elapsed*150,.9f,TerminalUi.withAlpha(u.ink.accent,((1-elapsed/.6f)*110).toInt()))}}}
-    private fun stopFling(){scroller.forceFinished(true)}
+    private fun stopFling(){scroller.forceFinished(true);quickScroller.forceFinished(true)}
     private fun releaseTracker(){velocityTracker?.recycle();velocityTracker=null;pointerId=-1}
     private fun cancelMotion(){
         stopFling();releaseTracker();removeCallbacks(holdAction)
-        downInAppList=false;scrollDragging=false;moving=true;gestureCancelled=true
+        downInAppList=false;downInQuick=false;scrollDragging=false;quickDragging=false;moving=true;gestureCancelled=true
     }
     override fun onSizeChanged(w:Int,h:Int,oldw:Int,oldh:Int){super.onSizeChanged(w,h,oldw,oldh);host.finishPageTransition(true);cancelMotion()}
     override fun computeScroll(){
+        if(quickScroller.computeScrollOffset()){
+            quickScroll=(quickScroller.currY/scale).coerceIn(0f,quickMaxScroll)
+            postInvalidateOnAnimation()
+            return
+        }
         if(scroller.computeScrollOffset()){
             scrollOffset=(scroller.currY/scale).coerceIn(0f,maxListScroll)
             postInvalidateOnAnimation()
@@ -568,11 +604,12 @@ class TerminalView(private val host:MainActivity):View(host) {
         val x=e.x/scale;val y=e.y/scale
         when(e.actionMasked){
             MotionEvent.ACTION_DOWN->{
-                suppressClick=!scroller.isFinished
+                suppressClick=!(scroller.isFinished&&quickScroller.isFinished)
                 cancelMotion()
                 downX=x;downY=y;lastY=y;downTime=SystemClock.uptimeMillis();held=false;moving=false;gestureAxis=0;gestureCancelled=false
                 downInAppList=appListVisible&&x in 16f..524f&&y>=appListTop&&y<appListBottom
-                if(downInAppList){velocityTracker=VelocityTracker.obtain().also{it.addMovement(e)};pointerId=e.getPointerId(0)}
+                downInQuick=quickVisible&&quickMaxScroll>0f&&x>=quickLeft&&x<=quickRight&&y>=quickTop&&y<=quickBottom
+                if(downInAppList||downInQuick){velocityTracker=VelocityTracker.obtain().also{it.addMovement(e)};pointerId=e.getPointerId(0)}
                 rippleX=x;rippleY=y;rippleTime=downTime
                 if(!suppressClick)postDelayed(holdAction,ViewConfiguration.getLongPressTimeout().toLong())
                 return true
@@ -585,9 +622,10 @@ class TerminalView(private val host:MainActivity):View(host) {
                     moving=true;removeCallbacks(holdAction)
                     if(gestureAxis==0)gestureAxis=if(abs(dy)>abs(dx))1 else 2
                 }
-                if(downInAppList&&gestureAxis==1){
+                if((downInAppList||downInQuick)&&gestureAxis==1){
                     scrollDragging=true
-                    scrollOffset=(scrollOffset+lastY-y).coerceIn(0f,maxListScroll)
+                    if(downInQuick){quickDragging=true;quickScroll=(quickScroll+lastY-y).coerceIn(0f,quickMaxScroll)}
+                    else scrollOffset=(scrollOffset+lastY-y).coerceIn(0f,maxListScroll)
                     invalidate()
                 }
                 lastY=y;return true
@@ -601,9 +639,14 @@ class TerminalView(private val host:MainActivity):View(host) {
                     velocityTracker?.let{tracker->
                         tracker.computeCurrentVelocity(1000,viewConfig.scaledMaximumFlingVelocity.toFloat())
                         val speed=if(pointerId>=0)-tracker.getYVelocity(pointerId) else 0f
-                        if(abs(speed)>=viewConfig.scaledMinimumFlingVelocity&&maxListScroll>0f){
-                            scroller.fling(0,(scrollOffset*scale).roundToInt(),0,speed.roundToInt(),0,0,0,(maxListScroll*scale).roundToInt())
-                            postInvalidateOnAnimation()
+                        if(abs(speed)>=viewConfig.scaledMinimumFlingVelocity){
+                            if(quickDragging&&quickMaxScroll>0f){
+                                quickScroller.fling(0,(quickScroll*scale).roundToInt(),0,speed.roundToInt(),0,0,0,(quickMaxScroll*scale).roundToInt())
+                                postInvalidateOnAnimation()
+                            } else if(maxListScroll>0f){
+                                scroller.fling(0,(scrollOffset*scale).roundToInt(),0,speed.roundToInt(),0,0,0,(maxListScroll*scale).roundToInt())
+                                postInvalidateOnAnimation()
+                            }
                         }
                     }
                 }
@@ -617,12 +660,12 @@ class TerminalView(private val host:MainActivity):View(host) {
                         }
                         performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
                     }
-                } else if(!drawer&&!appListVisible&&abs(dy)>70&&abs(dy)>abs(dx)){
+                } else if(!drawer&&!appListVisible&&!scrollDragging&&abs(dy)>70&&abs(dy)>abs(dx)){
                     if(dy<0)host.drawer(true) else host.quick("notifications")
                 } else if(!moving&&!suppressClick){
                     targets.lastOrNull{it.rect.contains(x,y)}?.click?.invoke();performClick()
                 }
-                scrollDragging=false;downInAppList=false
+                scrollDragging=false;downInAppList=false;downInQuick=false;quickDragging=false
                 return true
             }
             MotionEvent.ACTION_CANCEL->{cancelMotion();return true}

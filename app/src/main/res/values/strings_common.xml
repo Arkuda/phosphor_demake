@@ -3,6 +3,7 @@
     <string name="notification_service_label">Phosphor notifications</string>
     <string name="wallpaper_service_label">Phosphor lock screen</string>
     <string name="common_save">save</string>
+    <string name="common_copy">copy</string>
     <string name="common_cancel">cancel</string>
     <string name="common_close">close</string>
     <string name="common_edit">edit</string>
@@ -58,6 +59,7 @@
     <string name="action_airplane">airplane mode</string>
     <string name="action_hotspot">hotspot</string>
     <string name="action_search">search</string>
+    <string name="action_voicenote">voice note</string>
     <string name="value_rain">rain</string>
     <string name="value_stars">stars</string>
     <string name="value_embers">embers</string>

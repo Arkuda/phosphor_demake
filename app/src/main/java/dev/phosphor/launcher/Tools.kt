@@ -764,6 +764,14 @@ class Tools(private val host: LauncherHost) {
     private fun editNotes() {
         host.inputNotes(notes) { text -> notes = text; prefs.edit().putString("tools_notes", text).apply(); host.redraw() }
     }
+    fun insertVoiceNote(text: String) {
+        val trimmed = text.trim()
+        if (trimmed.isEmpty()) return
+        notes = if (notes.isBlank()) trimmed else "$trimmed\n\n──────────────\n\n$notes"
+        prefs.edit().putString("tools_notes", notes).apply()
+        notePage = 0
+        host.redraw()
+    }
     private fun notesMenu() {
         host.choose(t(R.string.tools_notes_title), listOf(t(R.string.common_edit), t(R.string.tools_copy_all), t(R.string.tools_delete_all))) { option ->
             when (option) {

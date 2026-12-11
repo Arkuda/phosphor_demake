@@ -92,6 +92,7 @@ object L10n {
         "airplane mode", "airplane" -> text(R.string.action_airplane)
         "hotspot", "tethering" -> text(R.string.action_hotspot)
         "search", "browser", "web" -> text(R.string.action_search)
+        "voicenote", "voice note", "voice_note" -> text(R.string.action_voicenote)
         else -> key
     }
     fun valueName(key: String): String = when (key) {

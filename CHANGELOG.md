@@ -1,5 +1,13 @@
 # Phosphor — independent Android implementation
 
+## 1.8.0 — voice note
+
+- New **Voice note** (RU: **«Голосовая заметка»**) quick action: opens a terminal-style dialog that listens to the microphone and transcribes Russian speech on-device with sherpa-onnx (streaming zipformer2 small ru, int8). The model (~28 MB) downloads from Hugging Face on first use, is SHA-256 verified, and nothing is uploaded anywhere.
+- Three buttons in the dialog: **copy** — puts the text on the clipboard, stops listening and closes; **save** — stops listening and inserts the text at the top of the notes page with a separator line; **cancel** — stops listening and closes.
+- Quick panel rows are larger with scrolling when needed (up to 10 actions); existing quick lists pick up the voice note item automatically.
+- Dialog button captions (copy / save / cancel) are centered vertically with font metrics; they previously sat visibly high inside the buttons.
+- Android version: 1.8.0 / versionCode 16.
+
 ## 1.7.6 — winter forest and a curated ASCII gallery
 
 - Added **Winter forest** (RU: **«Зимний лес»**) as an ASCII weather style: a quiet snowy clearing with a campfire that lights the snow as it flickers, and slow-moving snow and embers. It plays silently on the dashboard, weather page and Zen, even without a forecast.

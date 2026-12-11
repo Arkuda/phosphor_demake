@@ -88,4 +88,11 @@
     <string name="term_web_search_button">[ искать в интернете ]</string>
     <string name="term_app_accessibility">приложение %1$s</string>
     <string name="term_app_count">приложений: %1$d</string>
+    <string name="voice_title">voicenote</string>
+    <string name="voice_hint">говори — текст появится здесь</string>
+    <string name="voice_empty">пока ничего не распознано</string>
+    <string name="voice_copied">сохранено в буфер обмена</string>
+    <string name="voice_download_error">не удалось скачать модель — проверь соединение и повтори</string>
+    <string name="voice_mic_error">микрофон недоступен</string>
+    <string name="voice_engine_error">не удалось запустить движок распознавания</string>
 </resources>

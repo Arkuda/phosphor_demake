@@ -88,4 +88,11 @@
     <string name="term_web_search_button">[ search the web ]</string>
     <string name="term_app_accessibility">app %1$s</string>
     <string name="term_app_count">%1$d apps</string>
+    <string name="voice_title">voicenote</string>
+    <string name="voice_hint">speak — your words appear here</string>
+    <string name="voice_empty">nothing recognized yet</string>
+    <string name="voice_copied">saved to clipboard</string>
+    <string name="voice_download_error">model download failed — check your connection and retry</string>
+    <string name="voice_mic_error">microphone unavailable</string>
+    <string name="voice_engine_error">speech engine failed to start</string>
 </resources>

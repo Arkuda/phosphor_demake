@@ -3,6 +3,7 @@
     <string name="notification_service_label">Уведомления Phosphor</string>
     <string name="wallpaper_service_label">Экран блокировки Phosphor</string>
     <string name="common_save">сохранить</string>
+    <string name="common_copy">копировать</string>
     <string name="common_cancel">отмена</string>
     <string name="common_close">закрыть</string>
     <string name="common_edit">изменить</string>
@@ -58,6 +59,7 @@
     <string name="action_airplane">авиарежим</string>
     <string name="action_hotspot">точка доступа</string>
     <string name="action_search">поиск</string>
+    <string name="action_voicenote">голосовая заметка</string>
     <string name="value_rain">дождь</string>
     <string name="value_stars">звёзды</string>
     <string name="value_embers">искры</string>

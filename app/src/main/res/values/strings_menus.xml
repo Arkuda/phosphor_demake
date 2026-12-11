@@ -90,8 +90,8 @@
     <string name="menus_bluetooth_state">Bluetooth state</string>
     <string name="menus_timer_notifications">timer notifications</string>
     <string name="menus_precise_alarm">precise timer alarm</string>
-    <string name="menus_quick_limit">quick · up to seven</string>
-    <string name="menus_max_actions">At most seven actions</string>
+    <string name="menus_quick_limit">quick · up to ten</string>
+    <string name="menus_max_actions">At most ten actions</string>
     <string name="menus_live_wallpaper">lock · live wallpaper</string>
     <string name="menus_set_wallpaper">set as wallpaper / lock screen</string>
     <string name="menus_weather_value">weather · %1$s</string>

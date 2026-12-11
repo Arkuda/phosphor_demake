@@ -90,8 +90,8 @@
     <string name="menus_bluetooth_state">состояние Bluetooth</string>
     <string name="menus_timer_notifications">уведомления таймера</string>
     <string name="menus_precise_alarm">точный сигнал таймера</string>
-    <string name="menus_quick_limit">быстрые действия · до семи</string>
-    <string name="menus_max_actions">Не более семи действий</string>
+    <string name="menus_quick_limit">быстрые действия · до десяти</string>
+    <string name="menus_max_actions">Не более десяти действий</string>
     <string name="menus_live_wallpaper">блокировка · живые обои</string>
     <string name="menus_set_wallpaper">установить обои / экран блокировки</string>
     <string name="menus_weather_value">погода · %1$s</string>

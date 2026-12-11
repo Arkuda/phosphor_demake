@@ -43,6 +43,7 @@ class MainActivity : Activity(), LauncherHost {
     private var permissionDone: (() -> Unit)? = null
     private var pageSource:String?=null
     private var pageCache:List<String> = listOf("dashboard","weather","agenda","monitor","zen")
+    private var voiceNote:VoiceNoteDialog?=null
     private val prefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == "language") {
             L10n.refresh()
@@ -55,6 +56,7 @@ class MainActivity : Activity(), LauncherHost {
         super.onCreate(savedInstanceState)
         prefs = getSharedPreferences("phosphor", MODE_PRIVATE)
         device = DeviceRepository(this) { if (::terminal.isInitialized) redraw() }
+        migrateQuickVoiceNote()
         frame = FrameLayout(this)
         dock = Dock(this)
         favorites = Favorites(this)
@@ -106,8 +108,8 @@ class MainActivity : Activity(), LauncherHost {
     }
     override fun onResume() { super.onResume();device.start();art.resume();terminal.running=true;redraw() }
     override fun onWindowFocusChanged(hasFocus:Boolean){super.onWindowFocusChanged(hasFocus);if(hasFocus&&::prefs.isInitialized)applyInk()}
-    override fun onPause() { finishPageTransition(true);terminal.running=false;art.pause();device.stop();super.onPause() }
-    override fun onDestroy() { finishPageTransition();prefs.unregisterOnSharedPreferenceChangeListener(prefListener);art.close();terminal.close();super.onDestroy() }
+    override fun onPause() { voiceNote?.dismiss();finishPageTransition(true);terminal.running=false;art.pause();device.stop();super.onPause() }
+    override fun onDestroy() { voiceNote?.dismiss();finishPageTransition();prefs.unregisterOnSharedPreferenceChangeListener(prefListener);art.close();terminal.close();super.onDestroy() }
     override fun onNewIntent(intent:Intent) { super.onNewIntent(intent);drawer(false);terminal.home() }
     override fun onBackPressed() { if(terminal.drawer)drawer(false) else terminal.home() }
     override fun redraw() { if(::terminal.isInitialized)terminal.postInvalidateOnAnimation() }
@@ -162,12 +164,18 @@ class MainActivity : Activity(), LauncherHost {
             name=="calc" -> terminal.showPage("calc")
             name=="search" -> drawer(true)
             name=="notifications" -> expandNotifications()
+            name=="voicenote" -> permission(Manifest.permission.RECORD_AUDIO){showVoiceNote()}
             name=="torch" && checkSelfPermission(Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED -> permission(Manifest.permission.CAMERA){device.quickAction(name)}
             name=="bluetooth" && Build.VERSION.SDK_INT>=31 && checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT)!=PackageManager.PERMISSION_GRANTED -> permission(Manifest.permission.BLUETOOTH_CONNECT){device.quickAction(name)}
             else -> device.quickAction(name)
         }
         redraw()
     }
+    private fun showVoiceNote() {
+        voiceNote?.dismiss()
+        voiceNote=VoiceNoteDialog(this).apply{show{text->terminal.voiceNoteToNotes(text)}}
+    }
+
     private fun expandNotifications() {
         try {
             val bar=getSystemService("statusbar")
@@ -319,12 +327,27 @@ class MainActivity : Activity(), LauncherHost {
         }}
     }
     private fun editQuick() {
-        val actions=listOf("torch","wifi","bluetooth","sound","do not disturb","location","battery saver","settings","internet","alarm","calendar","camera","calc","notifications","display","volume","airplane mode","hotspot","search")
+        val actions=listOf("torch","wifi","bluetooth","sound","do not disturb","location","battery saver","settings","internet","alarm","calendar","camera","calc","notifications","display","volume","airplane mode","hotspot","search","voicenote")
         val chosen=terminal.quickNames().toMutableList()
         val checked=actions.map{it in chosen}.toBooleanArray()
         val d=dialogBuilder(L10n.text(R.string.menus_quick_limit)).setMultiChoiceItems(actions.map(L10n::actionName).toTypedArray(),checked){dialog,i,yes->
-            if(yes&&chosen.size>=7){(dialog as AlertDialog).listView.setItemChecked(i,false);toast(L10n.text(R.string.menus_max_actions))} else if(yes)chosen.add(actions[i]) else chosen.remove(actions[i])
+            if(yes&&chosen.size>=10){(dialog as AlertDialog).listView.setItemChecked(i,false);toast(L10n.text(R.string.menus_max_actions))} else if(yes)chosen.add(actions[i]) else chosen.remove(actions[i])
         }.setPositiveButton(L10n.text(R.string.common_save)){_,_->prefs.edit().putString("quick",JSONArray(chosen).toString()).apply()}.setNegativeButton(L10n.text(R.string.common_cancel),null).create();d.setOnShowListener{styleDialog(d)};d.show()
+    }
+    private fun migrateQuickVoiceNote() {
+        if (prefs.getBoolean("quick_voicenote_1", false)) return
+        prefs.edit().putBoolean("quick_voicenote_1", true).apply()
+        val raw = prefs.getString("quick", "") ?: return
+        val saved = try { JSONArray(raw) } catch (e: Exception) { return }
+        val names = mutableListOf<String>()
+        for (i in 0 until minOf(saved.length(), 10)) {
+            val name = saved.optString(i)
+            if (name.isNotEmpty() && name !in names) names.add(name)
+        }
+        if ("voicenote" !in names && names.size < 10) {
+            names.add("voicenote")
+            prefs.edit().putString("quick", JSONArray(names).toString()).apply()
+        }
     }
     private fun lockSettings() {
         choose(L10n.text(R.string.menus_live_wallpaper),listOf(L10n.text(R.string.menus_set_wallpaper),L10n.text(R.string.menus_theme_value,L10n.valueName(prefs.getString("lockTheme","match")!!)),L10n.text(R.string.menus_clock_value,L10n.onOff(prefs.getBoolean("lockClock",true))),L10n.text(R.string.menus_weather_value,L10n.onOff(prefs.getBoolean("lockWeather",true))),L10n.text(R.string.menus_battery_value,L10n.onOff(prefs.getBoolean("lockBattery",true))),L10n.text(R.string.menus_event_value,L10n.onOff(prefs.getBoolean("lockEvent",true))),L10n.text(R.string.menus_notifications_value,L10n.onOff(prefs.getBoolean("lockNotifications",true))),L10n.text(R.string.menus_lock_stat_value,L10n.valueName(prefs.getString("lockStat","none")!!)))){n->when(n){
