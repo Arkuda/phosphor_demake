@@ -1,5 +1,10 @@
 # Phosphor — independent Android implementation
 
+## 1.8.1 — uninstall fix
+
+- The long-press **uninstall** item now works: the system uninstall confirmation screen appeared to open and silently close because Android requires the calling app to hold `REQUEST_DELETE_PACKAGES`. The permission is added to the manifest; it is a normal install-time permission, so it is granted on update without any user action.
+- Android version: 1.8.1 / versionCode 17.
+
 ## 1.8.0 — voice note
 
 - New **Voice note** (RU: **«Голосовая заметка»**) quick action: opens a terminal-style dialog that listens to the microphone and transcribes Russian speech on-device with sherpa-onnx (streaming zipformer2 small ru, int8). The model (~28 MB) downloads from Hugging Face on first use, is SHA-256 verified, and nothing is uploaded anywhere.
