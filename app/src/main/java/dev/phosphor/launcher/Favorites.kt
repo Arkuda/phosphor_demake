@@ -37,6 +37,22 @@ class Favorites(private val host: MainActivity) {
         return resolved
     }
 
+    /**
+     * Most-launched installed apps that live in neither favorites nor the dock.
+     * Ranked by persisted launch counts; the favorites page offers them at the
+     * bottom and a tap pins the tapped one.
+     */
+    fun suggestions(): List<AppEntry> {
+        load()
+        val owned = keys.toSet() + host.dock.entries().filterNotNull().mapTo(mutableSetOf()) { it.component.flattenToString() }
+        return host.device.apps.asSequence()
+            .filter { it.component.flattenToString() !in owned }
+            .filter { host.device.launchSuggestable(it.component.flattenToString()) }
+            .sortedByDescending { host.device.launchCount(it.component.flattenToString()) }
+            .take(3)
+            .toList()
+    }
+
     fun isFavorite(app: AppEntry): Boolean {
         load()
         return app.component.flattenToString() in keys

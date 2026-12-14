@@ -83,6 +83,9 @@
     <string name="term_open_app">open %1$s</string>
     <string name="term_choose_dock">choose dock slot %1$d</string>
     <string name="term_no_favorites">no favorites yet</string>
+    <string name="term_suggests">suggests</string>
+    <string name="term_suggests_hint">tap to pin</string>
+    <string name="term_add_favorite">add %1$s to favorites</string>
     <string name="term_no_matching_apps">no matching apps</string>
     <string name="term_choose_apps_button">[ choose apps ]</string>
     <string name="term_web_search_button">[ search the web ]</string>

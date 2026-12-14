@@ -89,9 +89,12 @@ class TerminalView(private val host:MainActivity):View(host) {
     private val rainGlyphs="01ｱｲｳｴｵ:<>".map { it.toString() }
     private var matches:List<AppEntry> = emptyList()
     private val holdAction=Runnable {
-        if(!moving){held=true;val target=targets.lastOrNull{it.rect.contains(downX,downY)}
-            if(target?.hold!=null)target.hold.invoke() else if(!drawer)host.editPage()
-            performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+        // Only real long-press targets swallow the follow-up tap: a slow tap on a plain
+        // button must still fire its click on ACTION_UP, and the page editor is reserved
+        // for long-presses on empty page space.
+        if(!moving){val target=targets.lastOrNull{it.rect.contains(downX,downY)}
+            if(target?.hold!=null){held=true;target.hold.invoke();performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)}
+            else if(target==null&&!drawer){held=true;host.editPage();performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)}
         }
     }
     init { isFocusable=true;importantForAccessibility=IMPORTANT_FOR_ACCESSIBILITY_YES;contentDescription=L10n.text(R.string.term_page_accessibility,L10n.pageName("dashboard"),1,host.pages().size) }
@@ -301,7 +304,7 @@ class TerminalView(private val host:MainActivity):View(host) {
         u.text(city,x+86,y,18f,u.ink.dim,w-150)
         val reef=style==WeatherArtStyle.REEF
         val darkScene=reef || style==WeatherArtStyle.WINTER_FOREST
-        val full=style==WeatherArtStyle.FOREST_LAKE || style==WeatherArtStyle.FOREST_LAKE_TRUE_ASCII || darkScene
+        val full=style==WeatherArtStyle.FOREST_LAKE || style==WeatherArtStyle.FOREST_LAKE_TRUE_ASCII || darkScene || style==WeatherArtStyle.BAKED
         val artworkScrim=if(darkScene)0 else 0x040a12
         val artworkInk=full && (!darkScene || u.ink.print)
         val fg=if(artworkInk)0xffe6efff.toInt() else u.ink.fg
@@ -511,7 +514,35 @@ class TerminalView(private val host:MainActivity):View(host) {
         }
         layoutButton(16f,false,R.string.term_favorites_list)
         layoutButton(273f,true,R.string.term_favorites_grid)
-        drawApps(u,y+116f,h-119f,favoritesPage=true)
+        val sugg=host.favorites.suggestions()
+        val suggH=if(sugg.isEmpty())0f else 34f+sugg.size*46f*u.fontScale
+        drawApps(u,y+116f,h-119f-suggH,favoritesPage=true)
+        if(suggH>0f)drawSuggestions(u,y+h-suggH,sugg)
+    }
+
+    /** Bottom strip of the favorites page: busy apps missing from favorites and dock. */
+    private fun drawSuggestions(u:TerminalUi,y:Float,sugg:List<AppEntry>) {
+        u.text(L10n.text(R.string.term_suggests),26f,y+8f,19f,u.ink.accent,220f)
+        u.text(L10n.text(R.string.term_suggests_hint),250f,y+10f,15f,u.ink.dim,270f)
+        u.line(16f,y+30f,524f,y+30f)
+        val rowH=46f*u.fontScale
+        val iconSize=21f*u.fontScale
+        sugg.forEachIndexed{i,app->
+            val yy=y+34f+i*rowH
+            if(i%2==0)u.rect(16f,yy,508f,rowH,u.ink.faint)
+            val iconY=yy+(rowH-iconSize)/2
+            iconBounds.set(28f,iconY,28f+iconSize,iconY+iconSize)
+            u.canvas.drawBitmap(app.icon,null,iconBounds,iconPaint)
+            val labelX=40f+iconSize
+            u.text(app.label.lowercase(),labelX,yy+13*u.fontScale,21f,u.ink.fg,380f)
+            u.text("×"+host.device.launchCount(app.component.flattenToString()),430f,yy+14*u.fontScale,18f,u.ink.dim,80f)
+            u.line(26f,yy+rowH-1f,514f,yy+rowH-1f,TerminalUi.withAlpha(u.ink.dim,90))
+            u.hit(L10n.text(R.string.term_add_favorite,app.label),16f,yy,508f,rowH){
+                host.favorites.toggle(app)
+                scrollOffset=0f
+                host.redraw()
+            }
+        }
     }
 
     private fun drawApps(u:TerminalUi,y:Float,h:Float,favoritesPage:Boolean=false) {
@@ -662,7 +693,9 @@ class TerminalView(private val host:MainActivity):View(host) {
                     }
                 } else if(!drawer&&!appListVisible&&!scrollDragging&&abs(dy)>70&&abs(dy)>abs(dx)){
                     if(dy<0)host.drawer(true) else host.quick("notifications")
-                } else if(!moving&&!suppressClick){
+                } else if(!held&&!suppressClick&&!scrollDragging&&abs(dx)<70f&&abs(dy)<70f){
+                    // Click window, not the !moving flag: finger jitter under the page-swipe
+                    // threshold must not eat the tap (ripple already played, user sees nothing).
                     targets.lastOrNull{it.rect.contains(x,y)}?.click?.invoke();performClick()
                 }
                 scrollDragging=false;downInAppList=false;downInQuick=false;quickDragging=false

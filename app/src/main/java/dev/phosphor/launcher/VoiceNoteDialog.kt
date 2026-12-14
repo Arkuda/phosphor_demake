@@ -27,7 +27,7 @@ import kotlin.math.max
  */
 internal class VoiceNoteDialog(private val host: LauncherHost) {
     private val engine = VoiceNoteEngine(host.activity)
-    private var dialog: Dialog? = null
+    private var dialog: TerminalOverlay.Overlay? = null
 
     fun show(onSave: (String) -> Unit) {
         dismiss()
@@ -37,7 +37,7 @@ internal class VoiceNoteDialog(private val host: LauncherHost) {
             onSave = { saveText(onSave) },
             onCancel = { dismiss() },
         )
-        val dialog = Dialog(host.activity)
+        val dialog = TerminalOverlay.Overlay(host.activity)
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
         dialog.setContentView(screen)
         dialog.window?.apply {

@@ -83,6 +83,9 @@
     <string name="term_open_app">открыть %1$s</string>
     <string name="term_choose_dock">выбрать приложение в ячейке %1$d</string>
     <string name="term_no_favorites">избранных пока нет</string>
+    <string name="term_suggests">предлагаем</string>
+    <string name="term_suggests_hint">тап — закрепим</string>
+    <string name="term_add_favorite">добавить %1$s в избранное</string>
     <string name="term_no_matching_apps">приложения не найдены</string>
     <string name="term_choose_apps_button">[ выбрать приложения ]</string>
     <string name="term_web_search_button">[ искать в интернете ]</string>

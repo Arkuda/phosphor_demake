@@ -12,18 +12,17 @@ import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.view.Window
-import android.view.WindowManager
 import android.view.ViewTreeObserver
+import android.view.Window
 import android.view.inputmethod.EditorInfo
 import android.widget.BaseAdapter
-import android.widget.Button
 import android.widget.CheckedTextView
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.TextView
+import kotlin.math.max
 
 internal class AppPicker(private val host: MainActivity) {
     fun single(title: String, selected: AppEntry?, allowEmpty: Boolean, onChoose: (AppEntry?) -> Unit) {
@@ -51,19 +50,27 @@ internal class AppPicker(private val host: MainActivity) {
         val ink = Inks.get(host.prefs.getString("theme", "phosphor"))
         val chosen = LinkedHashSet(selected)
         fun dp(value: Int) = NativeDialogs.dp(host, value)
-        val dialog = Dialog(host)
+        // Every widget is built under the hardened dialog theme: firmware theme overlays
+        // (OneUI/Android 17) crash bare EditText/Button/ListView construction under the
+        // app theme, while the literal-attribute theme resolves nothing dangerous.
+        val ctx = android.view.ContextThemeWrapper(host, R.style.DialogSafeText)
+        val dialog = TerminalOverlay.Overlay(host)
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
         dialog.setTitle(title)
-        val root = PickerLayout(host).apply {
+        val root = PickerLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(ink.bg)
             isFocusableInTouchMode = true
         }
         val heading = NativeDialogs.title(host, title, ink)
         root.addView(heading, LinearLayout.LayoutParams(-1, -2))
-        val query = EditText(host).apply {
+        val query = EditText(ctx).apply {
             hint = L10n.text(R.string.menus_search_apps)
             contentDescription = L10n.text(R.string.menus_search_apps_accessibility)
+            // editTextStyle nulled by the DialogSafeText shield: the focus flags that
+            // style carries must be restored or the search field stays dead in touch mode.
+            isFocusable = true
+            isFocusableInTouchMode = true
             isSingleLine = true
             textSize = 16f
             typeface = Typeface.MONOSPACE
@@ -83,7 +90,7 @@ internal class AppPicker(private val host: MainActivity) {
         root.addView(query, LinearLayout.LayoutParams(-1, -2).apply {
             leftMargin = dp(8); rightMargin = dp(8)
         })
-        val summary = TextView(host).apply {
+        val summary = TextView(ctx).apply {
             textSize = 13f
             typeface = Typeface.MONOSPACE
             setTextColor(ink.fg)
@@ -91,15 +98,15 @@ internal class AppPicker(private val host: MainActivity) {
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
         root.addView(summary, LinearLayout.LayoutParams(-1, -2))
-        val listArea = FrameLayout(host)
-        val list = ListView(host).apply {
+        val listArea = FrameLayout(ctx)
+        val list = ListView(ctx).apply {
             divider = ColorDrawable(ink.dim)
             dividerHeight = dp(1)
             choiceMode = if (multiple) ListView.CHOICE_MODE_MULTIPLE else ListView.CHOICE_MODE_SINGLE
             selector = NativeDialogs.rowBackground(ink)
             isFastScrollEnabled = true
         }
-        val empty = TextView(host).apply {
+        val empty = TextView(ctx).apply {
             text = L10n.text(R.string.menus_no_apps)
             textSize = 16f
             typeface = Typeface.MONOSPACE
@@ -112,23 +119,18 @@ internal class AppPicker(private val host: MainActivity) {
         listArea.addView(empty, FrameLayout.LayoutParams(-1, -1))
         list.emptyView = empty
         root.addView(listArea, LinearLayout.LayoutParams(-1, 0, 1f))
-        root.addView(View(host).apply { setBackgroundColor(ink.dim) }, LinearLayout.LayoutParams(-1, dp(1)))
-        val buttons = LinearLayout(host).apply {
+        root.addView(View(ctx).apply { setBackgroundColor(ink.dim) }, LinearLayout.LayoutParams(-1, dp(1)))
+        val buttons = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.END or Gravity.CENTER_VERTICAL
             setPadding(dp(8), dp(4), dp(8), dp(4))
         }
         fun button(label: String, accent: Boolean = false, action: () -> Unit) {
-            buttons.addView(Button(host).apply {
-                text = label
-                isAllCaps = false
-                textSize = 15f
-                typeface = Typeface.create(Typeface.MONOSPACE, if (accent) Typeface.BOLD else Typeface.NORMAL)
-                setTextColor(ink.fg)
-                backgroundTintList = android.content.res.ColorStateList.valueOf(ink.faint)
-                minimumHeight = dp(48)
+            buttons.addView(NativeDialogs.terminalButton(ctx, ink, label, accent).apply {
                 setOnClickListener { action() }
-            }, LinearLayout.LayoutParams(0, dp(48), 1f))
+            }, LinearLayout.LayoutParams(0, dp(52), 1f).apply {
+                leftMargin = dp(4); rightMargin = dp(4)
+            })
         }
         button(L10n.text(R.string.common_cancel)) { dialog.dismiss() }
         if (multiple) button(L10n.text(R.string.common_save), true) {
@@ -141,7 +143,7 @@ internal class AppPicker(private val host: MainActivity) {
             host.redraw()
         }
         root.addView(buttons, LinearLayout.LayoutParams(-1, -2))
-        val adapter = AppsAdapter(apps, chosen, multiple, ink)
+        val adapter = AppsAdapter(apps, chosen, multiple, ink, ctx)
         list.adapter = adapter
         fun refresh() {
             list.clearChoices()
@@ -186,19 +188,21 @@ internal class AppPicker(private val host: MainActivity) {
         }
         if (android.os.Build.VERSION.SDK_INT >= 28) root.accessibilityPaneTitle = title
         dialog.setContentView(root)
-        dialog.window?.apply {
-            setBackgroundDrawable(ColorDrawable(ink.bg))
-            setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
-        }
+        // Full-screen sheet: the activity window resizes for the IME (manifest
+        // adjustResize), so the weighted list keeps the leftover space and the
+        // button row stays above the keyboard without any manual capping.
+        dialog.window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         dialog.show()
-        dialog.window?.apply {
-            // Constrain the content itself as well: floating windows do not always resize for IME.
-            setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-            decorView.setPadding(dp(4), dp(4), dp(4), dp(4))
-        }
         root.requestFocus()
     }
 
+    /**
+     * Root column of the picker, full-screen sheet. Devices where the IME does not
+     * resize the window (overlay IME) are handled by a bottom padding equal to the
+     * hidden part of the sheet, which lifts the button row above the keyboard while
+     * the weighted list keeps every remaining pixel. Compact layout (heading and
+     * summary hidden) kicks in once the usable room drops below 320dp.
+     */
     private class PickerLayout(context: Context) : LinearLayout(context), ViewTreeObserver.OnGlobalLayoutListener {
         var onCompactChanged: ((Boolean) -> Unit)? = null
         private val visibleFrame = Rect()
@@ -227,21 +231,24 @@ internal class AppPicker(private val host: MainActivity) {
         }
 
         override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-            var height = MeasureSpec.getSize(heightMeasureSpec)
+            val height = MeasureSpec.getSize(heightMeasureSpec)
+            var bottomPad = 0
             if (isAttachedToWindow) {
                 getWindowVisibleDisplayFrame(visibleFrame)
                 getLocationOnScreen(location)
                 if (!visibleFrame.isEmpty) {
-                    val available = visibleFrame.bottom - maxOf(visibleFrame.top, location[1]) - rootView.paddingBottom
-                    height = minOf(height, available.coerceAtLeast(0))
+                    // Sheet is full-screen and top-anchored, so its bottom on screen
+                    // is location + measured height; whatever the IME hides gets padded.
+                    bottomPad = max(0, location[1] + height - visibleFrame.bottom)
                 }
             }
-            val nextCompact = height < NativeDialogs.dp(context, 320)
+            setPadding(paddingLeft, paddingTop, paddingRight, bottomPad)
+            val nextCompact = height - bottomPad < NativeDialogs.dp(context, 320)
             if (nextCompact != compact) {
                 compact = nextCompact
-                onCompactChanged?.invoke(compact)
+                onCompactChanged?.invoke(nextCompact)
             }
-            super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY))
+            super.onMeasure(widthMeasureSpec, heightMeasureSpec)
         }
     }
 
@@ -249,7 +256,8 @@ internal class AppPicker(private val host: MainActivity) {
         private val apps: List<AppEntry>,
         private val selected: Set<String>,
         private val multiple: Boolean,
-        private val ink: Ink
+        private val ink: Ink,
+        private val safeCtx: android.content.Context
     ) : BaseAdapter() {
         var visible = apps
             private set
@@ -273,7 +281,7 @@ internal class AppPicker(private val host: MainActivity) {
         override fun getItem(position: Int) = visible[position]
         override fun getItemId(position: Int) = position.toLong()
         override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
-            val row = convertView as? CheckedTextView ?: (LayoutInflater.from(host).inflate(
+            val row = convertView as? CheckedTextView ?: (LayoutInflater.from(safeCtx).inflate(
                 if (multiple) android.R.layout.simple_list_item_multiple_choice else android.R.layout.simple_list_item_single_choice,
                 parent, false
             ) as CheckedTextView).apply {

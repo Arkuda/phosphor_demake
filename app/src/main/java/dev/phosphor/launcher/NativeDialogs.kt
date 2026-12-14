@@ -3,10 +3,13 @@ package dev.phosphor.launcher
 import android.app.AlertDialog
 import android.content.Context
 import android.content.res.ColorStateList
+import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.graphics.drawable.StateListDrawable
+import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.CheckedTextView
@@ -20,11 +23,15 @@ internal object NativeDialogs {
 
     fun dp(context: Context, value: Int): Int = (value * context.resources.displayMetrics.density + .5f).toInt()
 
-    fun title(context: Context, title: String, ink: Ink): View = LinearLayout(context).apply {
+    fun title(context: Context, title: String, ink: Ink): View = android.view.ContextThemeWrapper(context, R.style.DialogSafeText).let { safe ->
+        // OneUI/Android 17: a bare TextView resolving the theme default textAppearance can fail
+        // (UnsupportedOperationException: Can't convert to ComplexColor), so dialog text is built
+        // under a theme with explicit literal styles. Every visual property is set explicitly below.
+        LinearLayout(safe).apply {
         tag = TITLE_TAG
         orientation = LinearLayout.VERTICAL
         setBackgroundColor(ink.faint)
-        addView(TextView(context).apply {
+        addView(TextView(safe).apply {
             text = title
             textSize = 19f
             setTextColor(ink.accent)
@@ -34,6 +41,7 @@ internal object NativeDialogs {
             setPadding(dp(context, 20), dp(context, if (compact) 12 else 18), dp(context, 20), dp(context, if (compact) 10 else 16))
         }, LinearLayout.LayoutParams(-1, -2))
         addView(View(context).apply { setBackgroundColor(ink.accent) }, LinearLayout.LayoutParams(-1, dp(context, 2)))
+        }
     }
 
     fun rowBackground(ink: Ink): RippleDrawable {
@@ -45,6 +53,33 @@ internal object NativeDialogs {
         }
         return RippleDrawable(ColorStateList.valueOf((ink.accent and 0x00ffffff) or 0x55000000), states, null)
     }
+
+    /** Terminal-frame button background: dim outline, lights up to the accent while pressed. */
+    fun buttonFrame(ink: Ink, context: Context): StateListDrawable {
+        fun frame(color: Int): GradientDrawable = GradientDrawable().apply {
+            setColor(Color.TRANSPARENT)
+            setStroke(dp(context, 1), color)
+        }
+        return StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_pressed), frame(ink.accent))
+            addState(intArrayOf(), frame(ink.dim))
+        }
+    }
+
+    /** Outlined, centered terminal-style button; literal attributes keep OneUI theme chains out. */
+    fun terminalButton(context: Context, ink: Ink, label: String, accent: Boolean = false): TextView =
+        TextView(context).apply {
+            text = label
+            isAllCaps = false
+            typeface = Typeface.create(Typeface.MONOSPACE, if (accent) Typeface.BOLD else Typeface.NORMAL)
+            textSize = 15f
+            setTextColor(ink.fg)
+            gravity = Gravity.CENTER
+            setPadding(dp(context, 16), dp(context, 10), dp(context, 16), dp(context, 10))
+            background = buttonFrame(ink, context)
+            isClickable = true
+            minimumHeight = dp(context, 48)
+        }
 
     fun body(view: View, ink: Ink) {
         if (view.tag == TITLE_TAG) return

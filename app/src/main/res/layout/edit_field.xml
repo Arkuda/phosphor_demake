@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Attrs-first EditText: on OneUI/Android 17 the framework default text style
+     chain resolves color references to null for third-party apps and crashes
+     EditText construction; explicit attrs bypass the theme/style chain. -->
+<EditText xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@null"
+    android:textAppearance="@style/EditFieldText"
+    android:textColor="#FFEAF2EF"
+    android:textColorHint="#66EAF2EF"
+    android:textColorHighlight="#FF7FD4FF"
+    android:textColorLink="#FF7FD4FF" />

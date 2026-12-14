@@ -1,6 +1,5 @@
 <resources>
     <style name="AppTheme" parent="android:style/Theme.Material.NoActionBar">
-        <item name="android:fontFamily">monospace</item>
         <item name="android:colorAccent">#0068ff</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar">false</item>
@@ -10,5 +9,59 @@
         <item name="android:windowBackground">#000000</item>
         <item name="android:windowLayoutInDisplayCutoutMode">never</item>
         <item name="android:windowOptOutEdgeToEdgeEnforcement">true</item>
+        <item name="android:textCursorDrawable">@drawable/text_cursor</item>
+    </style>
+
+    <!-- Dialog text under a theme with literal styles: OneUI/Android 17 fails to resolve the
+         default textAppearance of the app theme for bare TextViews (Can't convert to ComplexColor).
+         Every theme text-color attribute is overridden with a literal so readTextAppearance never
+         resolves a OneUI-overlay complex color (type=0x3) during TextView construction. -->
+    <style name="DialogSafeText" parent="android:Theme.DeviceDefault.NoActionBar">
+        <item name="android:textViewStyle">@style/DialogSafeTextView</item>
+        <item name="android:textAppearance">@style/DialogSafeTextView</item>
+        <item name="android:buttonStyle">@style/DialogSafeButton</item>
+        <item name="android:textCursorDrawable">@drawable/text_cursor</item>
+        <item name="android:textColorPrimary">#EAEAEA</item>
+        <item name="android:textColorSecondary">#B4B4B4</item>
+        <item name="android:textColorTertiary">#EAEAEA</item>
+        <item name="android:textColorHint">#80B4B4B4</item>
+        <item name="android:textColorLink">#EAEAEA</item>
+        <item name="android:textColorHighlight">#660068FF</item>
+        <item name="android:textColorPrimaryDisableOnly">#EAEAEA</item>
+        <!-- OneUI/Android 17 theme overlays resolve scrollbar drawables to tw_* refs
+             (TypedValue type=0x3) which loadDrawable refuses; null them out. -->
+        <item name="android:scrollbarThumbHorizontal">@null</item>
+        <item name="android:scrollbarTrackHorizontal">@null</item>
+        <item name="android:scrollbarThumbVertical">@null</item>
+        <item name="android:scrollbarTrackVertical">@null</item>
+        <!-- Same OneUI/Android 17 overlay class: the theme's editText background resolves to
+             sem_edit_text_material_dark via an unresolved attr ref (type=0x3), crashing
+             EditText construction. The overlay sets its own background in code. -->
+        <item name="android:editTextBackground">@null</item>
+        <item name="android:editTextStyle">@null</item>
+        <item name="android:colorControlActivated">#FF7FD4FF</item>
+        <item name="android:colorControlNormal">#B3EAF2EF</item>
+    </style>
+
+    <!-- Text appearance for the inflated edit field: literal colors only. -->
+    <style name="EditFieldText" parent="">
+        <item name="android:textColor">#FFEAF2EF</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:textColorHint">#66EAF2EF</item>
+        <item name="android:textColorHighlight">#FF7FD4FF</item>
+        <item name="android:textColorHighlightInverse">#FF0E1214</item>
+        <item name="android:textColorLink">#FF7FD4FF</item>
+    </style>
+    <style name="DialogSafeTextView" parent="">
+        <item name="android:textColor">#EAEAEA</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:textColorHint">#80B4B4B4</item>
+        <item name="android:textColorLink">#EAEAEA</item>
+    </style>
+    <style name="DialogSafeButton" parent="">
+        <item name="android:textColor">#EAEAEA</item>
+        <item name="android:textColorHint">#80B4B4B4</item>
+        <item name="android:textColorLink">#EAEAEA</item>
+        <item name="android:textSize">16sp</item>
     </style>
 </resources>

@@ -98,6 +98,24 @@ class DeviceRepository(context: Context, val onChange: () -> Unit) {
     private var categoriesTime = 0L
     private data class AppIcon(val source: String, val resource: Int, val bitmap: Bitmap)
     private val appIcons = ConcurrentHashMap<ComponentName, AppIcon>()
+    // Persisted launch frequency with the timestamp of the last launch,
+    // pruned to the busiest entries; feeds the favorites-page suggestions.
+    // Legacy plain counts load with lastTs=0 and therefore stay un-suggestable
+    // until the app is launched again.
+    private data class LaunchStat(val count: Int, val lastTs: Long)
+    private val launchCounts = ConcurrentHashMap<String, LaunchStat>()
+
+    init {
+        prefs.getString(LAUNCH_COUNTS_KEY, null)?.let { raw ->
+            val obj = runCatching { JSONObject(raw) }.getOrNull()
+            val names = obj?.keys()
+            while (names != null && names.hasNext()) {
+                val key = names.next()
+                val v = obj.opt(key)
+                launchCounts[key] = if (v is JSONObject) LaunchStat(v.optInt("c"), v.optLong("t")) else LaunchStat(obj.optInt(key), 0L)
+            }
+        }
+    }
 
     var apps: List<AppEntry> = emptyList(); private set
     var batteryLevel = -1; private set
@@ -333,7 +351,33 @@ class DeviceRepository(context: Context, val onChange: () -> Unit) {
     }
 
     fun launch(app: AppEntry) {
+        recordLaunch(app.component.flattenToString())
         open(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setComponent(app.component).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED))
+    }
+
+    fun launchCount(key: String): Int = launchCounts[key]?.count ?: 0
+
+    /**
+     * A single launch is no signal; an app is offered as a favorite suggestion
+     * only once it was launched at least [MIN_LAUNCHES] times with the most
+     * recent launch inside [LAUNCH_WINDOW_MS] (recurring, still-current use).
+     */
+    fun launchSuggestable(key: String): Boolean {
+        val s = launchCounts[key] ?: return false
+        return s.count >= MIN_LAUNCHES && System.currentTimeMillis() - s.lastTs <= LAUNCH_WINDOW_MS
+    }
+
+    private fun recordLaunch(key: String) {
+        val s = launchCounts[key]
+        launchCounts[key] = LaunchStat((s?.count ?: 0) + 1, System.currentTimeMillis())
+        if (launchCounts.size > LAUNCH_COUNT_KEEP) {
+            val keep = launchCounts.entries.sortedByDescending { it.value.count }.take(LAUNCH_COUNT_KEEP).associate { it.key to it.value }
+            launchCounts.clear()
+            launchCounts.putAll(keep)
+        }
+        val obj = JSONObject()
+        launchCounts.forEach { (name, stat) -> obj.put(name, JSONObject().put("c", stat.count).put("t", stat.lastTs)) }
+        prefs.edit().putString(LAUNCH_COUNTS_KEY, obj.toString()).apply()
     }
 
     private fun readBattery(intent: Intent) {
@@ -781,7 +825,11 @@ class DeviceRepository(context: Context, val onChange: () -> Unit) {
     }
 
     companion object {
+        private const val LAUNCH_COUNTS_KEY = "launch_counts"
+        private const val LAUNCH_COUNT_KEEP = 40
+        private const val MIN_LAUNCHES = 2
         private const val DAY = 86_400_000L
+        private const val LAUNCH_WINDOW_MS = 14 * DAY
         private val LEGACY_LOCAL_CITY = Regex("""Local · (-?\d{1,2}\.\d{2}, -?\d{1,3}\.\d{2})""")
         private val WEATHER_ERRORS = intArrayOf(
             R.string.platform_weather_forecast_unavailable,

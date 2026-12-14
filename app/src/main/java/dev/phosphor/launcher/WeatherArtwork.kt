@@ -11,7 +11,8 @@ enum class WeatherArtStyle(val key: String, private val labelResource: Int) {
     FOREST_LAKE("forest_lake", R.string.art_style_forest_lake),
     FOREST_LAKE_TRUE_ASCII("forest_lake_true_ascii", R.string.art_style_forest_lake_true_ascii),
     REEF("reef", R.string.art_style_reef),
-    WINTER_FOREST("winter_forest", R.string.art_style_winter_forest);
+    WINTER_FOREST("winter_forest", R.string.art_style_winter_forest),
+    BAKED("baked", R.string.art_style_baked);
 
     val label: String get() = L10n.text(labelResource)
 
@@ -24,6 +25,7 @@ enum class WeatherArtStyle(val key: String, private val labelResource: Int) {
             FOREST_LAKE_TRUE_ASCII.key -> FOREST_LAKE_TRUE_ASCII
             REEF.key -> REEF
             WINTER_FOREST.key -> WINTER_FOREST
+            BAKED.key -> BAKED
             else -> LANDSCAPE
         }
     }
@@ -139,6 +141,10 @@ object WeatherArtwork {
             WinterForestRenderer.draw(u, x, y, w, h)
             return
         }
+        if (style == WeatherArtStyle.BAKED) {
+            BakedWeatherRenderer.draw(u, x, y, w, h, weather)
+            return
+        }
         val condition = condition(weather?.code)
         val night = weather?.isDay == false
         val columns = when (style) {
@@ -228,7 +234,7 @@ object WeatherArtwork {
                 text(u, caption, (23 - caption.length) / 2f, 10, cell, line, baseline, u.ink.fg)
             }
             WeatherArtStyle.LANDSCAPE, WeatherArtStyle.FOREST_LAKE, WeatherArtStyle.FOREST_LAKE_TRUE_ASCII,
-            WeatherArtStyle.REEF, WeatherArtStyle.WINTER_FOREST -> Unit
+            WeatherArtStyle.REEF, WeatherArtStyle.WINTER_FOREST, WeatherArtStyle.BAKED -> Unit
         }
         c.restoreToCount(save)
     }

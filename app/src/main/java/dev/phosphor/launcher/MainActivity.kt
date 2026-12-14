@@ -2,7 +2,6 @@ package dev.phosphor.launcher
 
 import android.Manifest
 import android.app.Activity
-import android.app.AlertDialog
 import android.app.WallpaperManager
 import android.app.role.RoleManager
 import android.content.ComponentName
@@ -54,6 +53,7 @@ class MainActivity : Activity(), LauncherHost {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        BakedWeatherRenderer.init(assets)
         prefs = getSharedPreferences("phosphor", MODE_PRIVATE)
         device = DeviceRepository(this) { if (::terminal.isInitialized) redraw() }
         migrateQuickVoiceNote()
@@ -109,9 +109,9 @@ class MainActivity : Activity(), LauncherHost {
     override fun onResume() { super.onResume();device.start();art.resume();terminal.running=true;redraw() }
     override fun onWindowFocusChanged(hasFocus:Boolean){super.onWindowFocusChanged(hasFocus);if(hasFocus&&::prefs.isInitialized)applyInk()}
     override fun onPause() { voiceNote?.dismiss();finishPageTransition(true);terminal.running=false;art.pause();device.stop();super.onPause() }
-    override fun onDestroy() { voiceNote?.dismiss();finishPageTransition();prefs.unregisterOnSharedPreferenceChangeListener(prefListener);art.close();terminal.close();super.onDestroy() }
+    override fun onDestroy() { voiceNote?.dismiss();finishPageTransition();prefs.unregisterOnSharedPreferenceChangeListener(prefListener);art.close();terminal.close();TerminalOverlay.dismissAll(this);super.onDestroy() }
     override fun onNewIntent(intent:Intent) { super.onNewIntent(intent);drawer(false);terminal.home() }
-    override fun onBackPressed() { if(terminal.drawer)drawer(false) else terminal.home() }
+    override fun onBackPressed() { if(TerminalOverlay.dismissTop())return; if(terminal.drawer)drawer(false) else terminal.home() }
     override fun redraw() { if(::terminal.isInitialized)terminal.postInvalidateOnAnimation() }
     fun openAgenda() { terminal.showPage("agenda") }
     override fun toast(message:String) { Toast.makeText(this,message,Toast.LENGTH_SHORT).show() }
@@ -123,17 +123,13 @@ class MainActivity : Activity(), LauncherHost {
     internal fun inputLine(title:String,initial:String,hint:String,onDone:(String)->Unit) = inputDialog(title,initial,true,hint,1,onDone)
     private fun inputDialog(title:String,initial:String,singleLine:Boolean,hint:String,minimumLines:Int,onDone:(String)->Unit) {
         val ink=Inks.get(prefs.getString("theme","phosphor"))
-        val edit=EditText(this).apply { setText(initial);setSelection(text.length);this.hint=hint;isSingleLine=singleLine;typeface=Typeface.MONOSPACE;setTextColor(ink.fg);setBackgroundColor(ink.bg);setPadding(24,18,24,18);minLines=minimumLines;maxLines=if(singleLine)1 else 12;inputType=android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or if(singleLine)0 else android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE }
-        val d=dialogBuilder(title).setView(edit).setPositiveButton(L10n.text(R.string.common_save)) { _,_->onDone(edit.text.toString());redraw() }.setNegativeButton(L10n.text(R.string.common_cancel),null).create()
-        d.setOnShowListener { edit.requestFocus();d.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE or WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);styleDialog(d) };d.show()
+        TerminalOverlay.input(this,ink,title,initial,singleLine,hint,minimumLines){onDone(it);redraw()}
     }
-    override fun choose(title:String,options:List<String>,onChoose:(Int)->Unit) { val d=dialogBuilder(title).setItems(options.toTypedArray()) { _,i->onChoose(i);redraw() }.setNegativeButton(L10n.text(R.string.common_close),null).create();d.setOnShowListener{styleDialog(d)};d.show() }
-    private fun dialogBuilder(title: String): AlertDialog.Builder = AlertDialog.Builder(this)
-        .setCustomTitle(NativeDialogs.title(this, title, Inks.get(prefs.getString("theme", "phosphor"))))
-    private fun styleDialog(d:AlertDialog) {
-        NativeDialogs.style(d, Inks.get(prefs.getString("theme","phosphor")))
+    override fun choose(title:String,options:List<String>,onChoose:(Int)->Unit) {
+        val ink=Inks.get(prefs.getString("theme","phosphor"))
+        TerminalOverlay.list(this,ink,title,options){onChoose(it);redraw()}
     }
-    fun pickApp(title: String, selected: AppEntry?, allowEmpty: Boolean, onChoose: (AppEntry?) -> Unit) {
+        fun pickApp(title: String, selected: AppEntry?, allowEmpty: Boolean, onChoose: (AppEntry?) -> Unit) {
         AppPicker(this).single(title, selected, allowEmpty, onChoose)
     }
     fun pickApps(title: String, selected: List<String>, onSave: (List<String>) -> Unit) {
@@ -256,7 +252,7 @@ class MainActivity : Activity(), LauncherHost {
             13->artSettings()
             14->lockSettings()
             15->if(Build.VERSION.SDK_INT>=29){val role=getSystemService(RoleManager::class.java);if(role.isRoleHeld(RoleManager.ROLE_HOME))toast(L10n.text(R.string.menus_already_default)) else if(role.isRoleAvailable(RoleManager.ROLE_HOME))startActivityForResult(role.createRequestRoleIntent(RoleManager.ROLE_HOME),41) else open(Intent(Settings.ACTION_HOME_SETTINGS))} else open(Intent(Settings.ACTION_HOME_SETTINGS))
-            16->{val d=dialogBuilder(L10n.text(R.string.menus_about_title)).setMessage(L10n.text(R.string.menus_about_body)).setPositiveButton(L10n.text(R.string.common_close),null).create();d.setOnShowListener{styleDialog(d)};d.show()}
+            16->{val ink=Inks.get(prefs.getString("theme","phosphor"));TerminalOverlay.message(this,ink,L10n.text(R.string.menus_about_title),L10n.text(R.string.menus_about_body),L10n.text(R.string.common_close),null)}
             17->dock.settings()
             18->openAgenda()
             19->terminal.showPage("favorites")
@@ -280,8 +276,8 @@ class MainActivity : Activity(), LauncherHost {
             5->{art.retry();terminal.showPage("art")}
             6->{
                 val license=assets.open("ascii/LICENSE").bufferedReader().use{it.readText()}
-                val d=dialogBuilder("ascii.rest · @bas3line · MIT").setMessage(license).setPositiveButton(L10n.text(R.string.common_close),null).create()
-                d.setOnShowListener{styleDialog(d)};d.show()
+                val ink=Inks.get(prefs.getString("theme","phosphor"))
+                TerminalOverlay.message(this,ink,"ascii.rest © @bas3line © MIT",license,L10n.text(R.string.common_close),null)
             }
         }}
     }
@@ -330,9 +326,18 @@ class MainActivity : Activity(), LauncherHost {
         val actions=listOf("torch","wifi","bluetooth","sound","do not disturb","location","battery saver","settings","internet","alarm","calendar","camera","calc","notifications","display","volume","airplane mode","hotspot","search","voicenote")
         val chosen=terminal.quickNames().toMutableList()
         val checked=actions.map{it in chosen}.toBooleanArray()
-        val d=dialogBuilder(L10n.text(R.string.menus_quick_limit)).setMultiChoiceItems(actions.map(L10n::actionName).toTypedArray(),checked){dialog,i,yes->
-            if(yes&&chosen.size>=10){(dialog as AlertDialog).listView.setItemChecked(i,false);toast(L10n.text(R.string.menus_max_actions))} else if(yes)chosen.add(actions[i]) else chosen.remove(actions[i])
-        }.setPositiveButton(L10n.text(R.string.common_save)){_,_->prefs.edit().putString("quick",JSONArray(chosen).toString()).apply()}.setNegativeButton(L10n.text(R.string.common_cancel),null).create();d.setOnShowListener{styleDialog(d)};d.show()
+        val ink=Inks.get(prefs.getString("theme","phosphor"))
+        val toggle: (Int) -> Unit = { i ->
+            if (checked[i]) {
+                if (chosen.size >= 10) toast(L10n.text(R.string.menus_max_actions))
+                else { checked[i] = false; chosen.remove(actions[i]) }
+            } else {
+                checked[i] = true; chosen.add(actions[i])
+            }
+        }
+        TerminalOverlay.multiChoice(this, ink, L10n.text(R.string.menus_quick_limit), actions.map(L10n::actionName), checked, toggle,
+            L10n.text(R.string.common_save), { prefs.edit().putString("quick", JSONArray(chosen).toString()).apply() },
+            L10n.text(R.string.common_cancel), null)
     }
     private fun migrateQuickVoiceNote() {
         if (prefs.getBoolean("quick_voicenote_1", false)) return
@@ -352,11 +357,8 @@ class MainActivity : Activity(), LauncherHost {
     private fun lockSettings() {
         choose(L10n.text(R.string.menus_live_wallpaper),listOf(L10n.text(R.string.menus_set_wallpaper),L10n.text(R.string.menus_theme_value,L10n.valueName(prefs.getString("lockTheme","match")!!)),L10n.text(R.string.menus_clock_value,L10n.onOff(prefs.getBoolean("lockClock",true))),L10n.text(R.string.menus_weather_value,L10n.onOff(prefs.getBoolean("lockWeather",true))),L10n.text(R.string.menus_battery_value,L10n.onOff(prefs.getBoolean("lockBattery",true))),L10n.text(R.string.menus_event_value,L10n.onOff(prefs.getBoolean("lockEvent",true))),L10n.text(R.string.menus_notifications_value,L10n.onOff(prefs.getBoolean("lockNotifications",true))),L10n.text(R.string.menus_lock_stat_value,L10n.valueName(prefs.getString("lockStat","none")!!)))){n->when(n){
             0->{
-                val d=dialogBuilder(L10n.text(R.string.menus_android_clock))
-                    .setMessage(L10n.text(R.string.menus_wallpaper_instructions))
-                    .setPositiveButton(L10n.text(R.string.menus_continue)){_,_->open(Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).putExtra(WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT,ComponentName(this,PhosphorWallpaper::class.java)))}
-                    .setNegativeButton(L10n.text(R.string.common_cancel),null).create()
-                d.setOnShowListener{styleDialog(d)};d.show()
+                val ink=Inks.get(prefs.getString("theme","phosphor"))
+                TerminalOverlay.message(this,ink,L10n.text(R.string.menus_android_clock),L10n.text(R.string.menus_wallpaper_instructions),L10n.text(R.string.menus_continue),{open(Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).putExtra(WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT,ComponentName(this,PhosphorWallpaper::class.java)))},L10n.text(R.string.common_cancel),null)
             }
             1->{val a=listOf("match")+Inks.all.map{it.name};choose(L10n.text(R.string.menus_lock_theme),a.map(L10n::valueName)){prefs.edit().putString("lockTheme",a[it]).apply()}}
             else->{if(n==7){val a=listOf("none","battery","day","year","weather");choose(L10n.text(R.string.menus_lock_stat),a.map(L10n::valueName)){prefs.edit().putString("lockStat",a[it]).apply()}} else {val key=listOf("lockClock","lockWeather","lockBattery","lockEvent","lockNotifications")[n-2];prefs.edit().putBoolean(key,!prefs.getBoolean(key,true)).apply()}}
