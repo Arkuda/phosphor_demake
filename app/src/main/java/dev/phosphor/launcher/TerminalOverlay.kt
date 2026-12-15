@@ -27,7 +27,13 @@ import android.widget.TextView
  */
 object TerminalOverlay {
 
-    private data class Entry(val activity: Activity, val view: View, val onBack: () -> Unit)
+    private data class Entry(
+        val activity: Activity,
+        val view: View,
+        val onBack: () -> Unit,
+        /** Internal navigation (settings menu); returning true keeps the entry open. */
+        val onBackKey: (() -> Boolean)? = null
+    )
 
     private val stack = ArrayList<Entry>()
 
@@ -37,10 +43,12 @@ object TerminalOverlay {
         entry.onBack()
     }
 
-    /** Back-button dispatch: closes the topmost overlay. Returns false if none was open. */
+    /** Back-button dispatch: lets the topmost overlay navigate or closes it. Returns false if none was open. */
     fun dismissTop(): Boolean {
         if (stack.isEmpty()) return false
-        closeEntry(stack.removeAt(stack.size - 1))
+        val top = stack[stack.size - 1]
+        if (top.onBackKey?.invoke() == true) return true
+        closeEntry(top)
         return true
     }
 
@@ -50,8 +58,9 @@ object TerminalOverlay {
         }
     }
 
-    internal fun push(activity: Activity, view: View, onBack: () -> Unit) {
-        stack.add(Entry(activity, view, onBack))
+    // onBackKey precedes onBack so existing trailing-lambda call sites keep binding to onBack.
+    internal fun push(activity: Activity, view: View, onBackKey: (() -> Boolean)? = null, onBack: () -> Unit) {
+        stack.add(Entry(activity, view, onBack, onBackKey))
         (activity.window.decorView as ViewGroup).addView(view, ViewGroup.LayoutParams(-1, -1))
     }
 
@@ -61,7 +70,7 @@ object TerminalOverlay {
 
     /** Views built under a theme with literal text attributes: on OneUI/Android 17 bare
      *  TextViews crash resolving the app theme's default textAppearance (ComplexColor type=0x3). */
-    private fun safe(activity: Activity): Context =
+    internal fun safe(activity: Activity): Context =
         ContextThemeWrapper(activity, R.style.DialogSafeText)
 
     /**
@@ -98,19 +107,19 @@ object TerminalOverlay {
     }
 
     /** Thin separator line drawn between list rows. */
-    private fun divider(activity: Activity, ink: Ink): View =
+    internal fun divider(activity: Activity, ink: Ink): View =
         View(safe(activity)).apply { setBackgroundColor(ink.dim) }
 
     // ------------------------------------------------------------------ builders
 
-    private fun panel(activity: Activity, ink: Ink): LinearLayout =
+    internal fun panel(activity: Activity, ink: Ink): LinearLayout =
         LinearLayout(safe(activity)).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(ink.bg)
             isClickable = true
         }
 
-    private fun header(activity: Activity, ink: Ink, title: String, onBack: () -> Unit): View {
+    internal fun header(activity: Activity, ink: Ink, title: String, onBack: () -> Unit): View {
         val pad = NativeDialogs.dp(activity, 16)
         val back = TextView(safe(activity)).apply {
             text = "←"
@@ -166,7 +175,7 @@ object TerminalOverlay {
             setPadding(pad, pad, pad, NativeDialogs.dp(activity, 16))
         }
 
-    private fun scrollable(activity: Activity, content: View): ScrollView =
+    internal fun scrollable(activity: Activity, content: View): ScrollView =
         ScrollView(safe(activity)).apply { addView(content, FrameLayout.LayoutParams(-1, -2)) }
 
     /** Scrollable list of options; tapping one closes the overlay and reports its index. */
@@ -276,9 +285,21 @@ object TerminalOverlay {
     fun multiChoice(activity: Activity, ink: Ink, title: String, items: List<String>, checked: BooleanArray,
                     onToggle: (Int) -> Unit,
                     positiveLabel: String?, onPositive: (() -> Unit)?,
-                    negativeLabel: String?, onNegative: (() -> Unit)? = null) {
+                    negativeLabel: String?, onNegative: (() -> Unit)? = null,
+                    body: String? = null) {
         val root = panel(activity, ink)
         root.addView(header(activity, ink, title) { close(root) })
+        if (body != null) {
+            val caption = TextView(safe(activity)).apply {
+                text = body
+                typeface = Typeface.MONOSPACE
+                setTextColor(ink.dim)
+                textSize = 13f
+                val pad = NativeDialogs.dp(activity, 16)
+                setPadding(pad, pad / 2, pad, pad / 2)
+            }
+            root.addView(caption)
+        }
         val pad = NativeDialogs.dp(activity, 16)
         val col = LinearLayout(safe(activity)).apply { orientation = LinearLayout.VERTICAL }
         items.forEachIndexed { i, item ->

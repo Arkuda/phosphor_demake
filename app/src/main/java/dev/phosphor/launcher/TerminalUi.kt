@@ -57,7 +57,10 @@ class TerminalUi(val canvas: Canvas, val ink: Ink, val width: Float, val height:
         }
         if(right.isNotEmpty()&&lines=="full"){ val rw=textWidth(right,18f);rect(x+w-rw-27,y,rw+17,23f,ink.bg);text(right,x+w-rw-20,y,18f,ink.dim) }
     }
-    fun hit(label:String,x:Float,y:Float,w:Float,h:Float,hold:(()->Unit)?=null,click:()->Unit) { targets.add(TouchTarget(RectF(x,y,x+w,y+h),label,click,hold)) }
+    /** The editor draws block bodies without their normal hits, so gestures and
+     *  TalkBack cannot trigger block actions while a draft is being edited. */
+    var recordHits=true
+    fun hit(label:String,x:Float,y:Float,w:Float,h:Float,hold:(()->Unit)?=null,click:()->Unit) { if(recordHits)targets.add(TouchTarget(RectF(x,y,x+w,y+h),label,click,hold)) }
     fun button(label:String,x:Float,y:Float,w:Float,h:Float=40f,click:()->Unit) {
         rect(x,y,w,h,ink.faint);text(label,x+(w-textWidth(label,19f))/2,y+(h-19)/2,19f,ink.fg);hit(label,x,y,w,h,click=click)
     }

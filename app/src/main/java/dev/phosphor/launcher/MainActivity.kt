@@ -2,9 +2,7 @@ package dev.phosphor.launcher
 
 import android.Manifest
 import android.app.Activity
-import android.app.WallpaperManager
 import android.app.role.RoleManager
-import android.content.ComponentName
 import android.content.Intent
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
@@ -12,6 +10,8 @@ import android.graphics.Typeface
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.text.Editable
 import android.text.TextWatcher
@@ -43,6 +43,8 @@ class MainActivity : Activity(), LauncherHost {
     private var pageSource:String?=null
     private var pageCache:List<String> = listOf("dashboard","weather","agenda","monitor","zen")
     private var voiceNote:VoiceNoteDialog?=null
+    private var settingsMenu:SettingsMenu?=null
+    private var pendingBackup: Pair<Set<BackupCodec.Section>, String>? = null
     private val prefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == "language") {
             L10n.refresh()
@@ -110,8 +112,12 @@ class MainActivity : Activity(), LauncherHost {
     override fun onWindowFocusChanged(hasFocus:Boolean){super.onWindowFocusChanged(hasFocus);if(hasFocus&&::prefs.isInitialized)applyInk()}
     override fun onPause() { voiceNote?.dismiss();finishPageTransition(true);terminal.running=false;art.pause();device.stop();super.onPause() }
     override fun onDestroy() { voiceNote?.dismiss();finishPageTransition();prefs.unregisterOnSharedPreferenceChangeListener(prefListener);art.close();terminal.close();TerminalOverlay.dismissAll(this);super.onDestroy() }
-    override fun onNewIntent(intent:Intent) { super.onNewIntent(intent);drawer(false);terminal.home() }
-    override fun onBackPressed() { if(TerminalOverlay.dismissTop())return; if(terminal.drawer)drawer(false) else terminal.home() }
+    override fun onNewIntent(intent:Intent) { super.onNewIntent(intent);closeSettingsMenu();drawer(false);terminal.home() }
+    override fun onBackPressed() {
+        if(TerminalOverlay.dismissTop())return
+        if(this::terminal.isInitialized&&terminal.editor.active){terminal.editor.requestClose();return}
+        if(terminal.drawer)drawer(false) else terminal.home()
+    }
     override fun redraw() { if(::terminal.isInitialized)terminal.postInvalidateOnAnimation() }
     fun openAgenda() { terminal.showPage("agenda") }
     override fun toast(message:String) { Toast.makeText(this,message,Toast.LENGTH_SHORT).show() }
@@ -190,12 +196,17 @@ class MainActivity : Activity(), LauncherHost {
     private fun savePages(p:List<String>) { prefs.edit().putString("pages",JSONArray(p).toString()).apply();terminal.finishPreview();terminal.pageIndex=terminal.pageIndex.coerceIn(0,p.lastIndex);redraw() }
     fun editPage() {
         val p=pages().toMutableList();val current=terminal.pageIndex.coerceIn(0,p.lastIndex)
-        choose(L10n.text(R.string.menus_pages_title,current+1,p.size),listOf(L10n.text(R.string.menus_change_page,L10n.pageName(p[current])),L10n.text(R.string.menus_add_page,p.size),L10n.text(R.string.menus_remove_page),L10n.text(R.string.menus_reorder_pages))) { n->
+        val opts=mutableListOf(L10n.text(R.string.menus_change_page,L10n.pageName(p[current])),L10n.text(R.string.menus_add_page,p.size),L10n.text(R.string.menus_remove_page),L10n.text(R.string.menus_reorder_pages))
+        // The block constructor belongs to the dashboard page; other pages keep the plain page menu.
+        val onDashboard=terminal.currentPage()== "dashboard"
+        if(onDashboard)opts.add(L10n.text(R.string.menus_edit_blocks))
+        choose(L10n.text(R.string.menus_pages_title,current+1,p.size),opts) { n->
             when(n){
                 0->choosePage {p[current]=it;savePages(p)}
                 1->if(p.size<10)choosePage {p.add(current+1,it);savePages(p);terminal.pageIndex=current+1} else toast(L10n.text(R.string.menus_max_pages))
                 2->if(p.size>1){p.removeAt(current);savePages(p)} else toast(L10n.text(R.string.menus_min_pages))
                 3->choose(L10n.text(R.string.menus_move_before,L10n.pageName(p[current])),p.map(L10n::pageName)) {target->val item=p.removeAt(current);p.add(target,item);savePages(p);terminal.pageIndex=target}
+                4->enterBlockEditor()
             }
         }
     }
@@ -209,56 +220,308 @@ class MainActivity : Activity(), LauncherHost {
         }}
     }
     fun settings() {
-        choose(L10n.text(R.string.menus_settings),listOf(
-            L10n.text(R.string.menus_language_value,L10n.text(if(L10n.isRussian)R.string.menus_language_russian else R.string.menus_language_english)),
-            L10n.text(R.string.menus_theme_value,L10n.valueName(prefs.getString("theme","phosphor")!!)),
-            L10n.text(R.string.menus_ambience_value,L10n.valueName(prefs.getString("ambience","rain")!!)),
-            L10n.text(R.string.menus_crt_value,L10n.onOff(prefs.getBoolean("crt",true))),
-            L10n.text(R.string.menus_frames_value,L10n.onOff(prefs.getBoolean("frames",true))),
-            L10n.text(R.string.menus_clock_value,L10n.text(if(prefs.getBoolean("clock24",true))R.string.menus_clock_24 else R.string.menus_clock_12)),
-            L10n.text(R.string.menus_units_value,if(prefs.getString("units","c")=="f")"F" else "C"),
-            L10n.text(R.string.menus_text_size_value,L10n.valueName(prefs.getString("textSize","medium")!!)),
-            L10n.text(R.string.menus_pages_value,pages().size),
-            L10n.text(R.string.menus_animation_value,PageAnimation.fromKey(prefs.getString("pageAnimation",null)).label),
-            L10n.text(R.string.menus_quick_actions),L10n.text(R.string.menus_weather_location),
-            L10n.text(R.string.menus_optional_permissions),L10n.text(R.string.menus_art_value,art.selected.displayName),
-            L10n.text(R.string.menus_lock_screen),L10n.text(R.string.menus_default_launcher),
-            L10n.text(R.string.menus_about_privacy),L10n.text(R.string.menus_dock_apps),
-            L10n.text(R.string.menus_calendar_events),L10n.text(R.string.menus_open_favorites),
-            L10n.text(R.string.menus_clock_font_value,L10n.valueName(prefs.getString("clockFont","block")!!)),
-            L10n.text(R.string.menus_lines_value,L10n.valueName(prefs.getString("lines","full")!!)),
-        )) { n->when(n){
-            0->choose(L10n.text(R.string.menus_language),listOf(L10n.text(R.string.menus_language_english),L10n.text(R.string.menus_language_russian))) { index ->
-                prefs.edit().putString("language",if(index==1)"ru" else "en").apply()
-                L10n.refresh()
-                search.hint=L10n.text(R.string.menus_search_hint)
-                redraw()
+        settingsMenu?.dismiss()
+        settingsMenu=SettingsMenu(this).also{it.show()}
+    }
+    fun enterBlockEditor() {
+        closeSettingsMenu()
+        if(!::terminal.isInitialized)return
+        if(!pages().contains("dashboard")) { terminal.editor.openPreview(); return }
+        terminal.editor.open()
+    }
+    /** Preview a library item without activating it; the editor save copies. */
+    fun enterBlockEditor(item: DashboardLibrary.Item) {
+        closeSettingsMenu()
+        if(!::terminal.isInitialized)return
+        if(!pages().contains("dashboard")) { terminal.editor.openPreview(item); return }
+        terminal.editor.open(item)
+    }
+    fun startLayoutImport() {
+        startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), 44)
+    }
+    private fun handleLayoutImport(resultCode: Int, data: Intent?) {
+        val uri=data?.data
+        if (resultCode != RESULT_OK || uri == null) {
+            toast(L10n.text(R.string.menus_backup_cancelled)); return
+        }
+        val handler=Handler(Looper.getMainLooper())
+        Thread {
+            when (val read = BackupImport.readCapped(this, uri)) {
+                is BackupImport.Read.TooLarge ->
+                    handler.post { toast(L10n.text(R.string.menus_backup_too_large)) }
+                is BackupImport.Read.Failed ->
+                    handler.post { toast(L10n.text(R.string.menus_backup_read_failed)) }
+                is BackupImport.Read.Ok -> {
+                    when (val valid = BackupCodec.validate(read.text)) {
+                        is BackupCodec.Validation.Err ->
+                            handler.post { toast(L10n.text(R.string.menus_backup_invalid, valid.reason)) }
+                        is BackupCodec.Validation.Ok -> {
+                            val raw = BackupImport.plan(valid).values[DashboardLibrary.KEY] as? String
+                            val incoming = raw?.let { DashboardLibrary.parse(it) }
+                            handler.post {
+                                if (incoming == null) {
+                                    toast(L10n.text(R.string.menus_backup_invalid, "layouts"))
+                                } else {
+                                    // Copies with fresh ids; nothing is activated.
+                                    val merged = DashboardLibrary.importCopies(
+                                        DashboardLibrary.load(prefs), incoming)
+                                    DashboardLibrary.save(prefs, merged)
+                                    toast(L10n.text(R.string.menus_layout_imported, incoming.items.size))
+                                    settingsMenu?.refresh()
+                                }
+                            }
+                        }
+                    }
+                }
             }
-            1->choose(L10n.text(R.string.menus_inks),Inks.all.map{L10n.valueName(it.name)}){prefs.edit().putString("theme",Inks.all[it].name).apply()}
-            2->{val a=listOf("off","rain","stars","embers","snow");choose(L10n.text(R.string.menus_ambience),a.map(L10n::valueName)){prefs.edit().putString("ambience",a[it]).apply()}}
-            3->prefs.edit().putBoolean("crt",!prefs.getBoolean("crt",true)).apply()
-            4->prefs.edit().putBoolean("frames",!prefs.getBoolean("frames",true)).apply()
-            5->prefs.edit().putBoolean("clock24",!prefs.getBoolean("clock24",true)).apply()
-            6->choose(L10n.text(R.string.menus_temperature_wind),listOf(L10n.text(R.string.menus_celsius),L10n.text(R.string.menus_fahrenheit))){prefs.edit().putString("units",if(it==0)"c" else "f").apply()}
-            7->{val a=listOf("small","medium","large","xl");choose(L10n.text(R.string.menus_text_size),a.map(L10n::valueName)){prefs.edit().putString("textSize",a[it]).apply()}}
-            8->editPage()
-            9->{
-                val current=PageAnimation.fromKey(prefs.getString("pageAnimation",null))
-                choose(L10n.text(R.string.menus_page_animation),PageAnimation.entries.map{if(it==current)"● ${it.label}" else it.label}){prefs.edit().putString("pageAnimation",PageAnimation.entries[it].key).apply()}
+        }.start()
+    }
+    private var pendingLayoutExport: DashboardLibrary.Item? = null
+    fun startLayoutExport(item: DashboardLibrary.Item) {
+        pendingLayoutExport = item
+        startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE)
+            .setType("application/octet-stream")
+            .putExtra(Intent.EXTRA_TITLE, BackupStore.suggestedName()), 45)
+    }
+    private fun handleLayoutExport(resultCode: Int, data: Intent?) {
+        val uri=data?.data
+        val item=pendingLayoutExport
+        pendingLayoutExport=null
+        if (resultCode != RESULT_OK || uri == null || item == null) {
+            toast(L10n.text(R.string.menus_backup_cancelled)); return
+        }
+        // A single-layout document carries only this item, never the rest of the library.
+        val name0 = DashboardLibrary.displayName(item)
+        val single = DashboardLibrary.Library(
+            DashboardLibrary.SUPPORTED_VERSION, null,
+            listOf(item.copy(builtIn = false, name = name0,
+                layout = item.layout.copy(name = name0))))
+        val name = BackupStore.suggestedName()
+        BackupStore.writeAsync(this, uri, BackupCodec.build(
+            snapshot = mapOf(DashboardLibrary.KEY to single.toJson()),
+            sections = setOf(BackupCodec.Section.LAYOUTS),
+            appVersion = BackupStore.appVersion(this),
+            createdAt = java.time.Instant.now()
+                .truncatedTo(java.time.temporal.ChronoUnit.SECONDS).toString(),
+        )) { ok, error ->
+            toast(if (ok) L10n.text(R.string.menus_backup_saved, name)
+                  else if (error == "too-large") L10n.text(R.string.menus_backup_too_large)
+                  else L10n.text(R.string.menus_backup_failed, error ?: ""))
+        }
+    }
+    fun editorAddPage() {
+        val p=pages().toMutableList()
+        if(p.contains("dashboard")){terminal.editor.onPageAdded();return}
+        if(p.size<10){p.add("dashboard");savePages(p);terminal.editor.onPageAdded()}
+        else choose(L10n.text(R.string.term_editor_missing_replace),p.map(L10n::pageName)){i->
+            val q=p.toMutableList();q[i]="dashboard";savePages(q);terminal.editor.onPageAdded()
+        }
+    }
+    internal fun closeSettingsMenu() { settingsMenu?.dismiss();settingsMenu=null }
+    internal fun onSettingsClosed() { settingsMenu=null }
+    internal fun quickActionCount():Int = if(::terminal.isInitialized)terminal.quickNames().size else 0
+    fun openFavorites() { terminal.showPage("favorites") }
+    fun startBackupExport(sections: Set<BackupCodec.Section>) {
+        if (sections.isEmpty()) { toast(L10n.text(R.string.menus_backup_empty)); return }
+        if (!prefs.contains("dock_apps") && device.apps.isEmpty()) {
+            // Let the repository migrate string-set pins first; without the app list
+            // the dock defaults would export before the migration could run.
+            dock.entries()
+            if (device.apps.isEmpty()) { toast(L10n.text(R.string.menus_apps_loading)); return }
+        }
+        if (sections.any { it.personal }) {
+            val ink=Inks.get(prefs.getString("theme","phosphor"))
+            TerminalOverlay.message(this, ink, L10n.text(R.string.menus_backup_warning_title),
+                L10n.text(R.string.menus_backup_warning_body),
+                L10n.text(R.string.menus_continue), { launchBackupCreate(sections) },
+                L10n.text(R.string.common_cancel), null)
+        } else launchBackupCreate(sections)
+    }
+    private fun launchBackupCreate(sections: Set<BackupCodec.Section>) {
+        val name=BackupStore.suggestedName()
+        pendingBackup=sections to name
+        startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE)
+            .setType("application/octet-stream")
+            .putExtra(Intent.EXTRA_TITLE, name), 42)
+    }
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 43) { handleImportResult(resultCode, data); return }
+        if (requestCode == 44) { handleLayoutImport(resultCode, data); return }
+        if (requestCode == 45) { handleLayoutExport(resultCode, data); return }
+        if (requestCode != 42) return
+        val pending=pendingBackup
+        pendingBackup=null
+        val uri=data?.data
+        if (resultCode != RESULT_OK || uri == null || pending == null) {
+            toast(L10n.text(R.string.menus_backup_cancelled)); return
+        }
+        val (sections, name)=pending
+        BackupStore.writeAsync(this, uri, BackupStore.build(this, prefs, sections)) { ok, error ->
+            toast(if (ok) L10n.text(R.string.menus_backup_saved, name)
+                  else if (error == "too-large") L10n.text(R.string.menus_backup_too_large)
+                  else L10n.text(R.string.menus_backup_failed, error ?: ""))
+        }
+    }
+
+    fun startBackupImport() {
+        startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE)
+            .setType("*/*"), 43)
+    }
+
+    private fun handleImportResult(resultCode: Int, data: Intent?) {
+        val uri=data?.data
+        if (resultCode != RESULT_OK || uri == null) {
+            toast(L10n.text(R.string.menus_backup_cancelled)); return
+        }
+        val handler=Handler(Looper.getMainLooper())
+        Thread {
+            when (val read = BackupImport.readCapped(this, uri)) {
+                is BackupImport.Read.TooLarge ->
+                    handler.post { toast(L10n.text(R.string.menus_backup_too_large)) }
+                is BackupImport.Read.Failed ->
+                    handler.post { toast(L10n.text(R.string.menus_backup_read_failed)) }
+                is BackupImport.Read.Ok -> {
+                    when (val valid = BackupCodec.validate(read.text)) {
+                        is BackupCodec.Validation.Err -> {
+                            val reason = valid.reason
+                            handler.post { toast(L10n.text(R.string.menus_backup_invalid, reason)) }
+                        }
+                        is BackupCodec.Validation.Ok -> {
+                            val plan = BackupImport.plan(valid)
+                            val missing = missingApps(plan)
+                            handler.post { showImportPreview(plan, missing) }
+                        }
+                    }
+                }
             }
-            10->editQuick()
-            11->weatherSettings()
-            12->permissions()
-            13->artSettings()
-            14->lockSettings()
-            15->if(Build.VERSION.SDK_INT>=29){val role=getSystemService(RoleManager::class.java);if(role.isRoleHeld(RoleManager.ROLE_HOME))toast(L10n.text(R.string.menus_already_default)) else if(role.isRoleAvailable(RoleManager.ROLE_HOME))startActivityForResult(role.createRequestRoleIntent(RoleManager.ROLE_HOME),41) else open(Intent(Settings.ACTION_HOME_SETTINGS))} else open(Intent(Settings.ACTION_HOME_SETTINGS))
-            16->{val ink=Inks.get(prefs.getString("theme","phosphor"));TerminalOverlay.message(this,ink,L10n.text(R.string.menus_about_title),L10n.text(R.string.menus_about_body),L10n.text(R.string.common_close),null)}
-            17->dock.settings()
-            18->openAgenda()
-            19->terminal.showPage("favorites")
-            20->{val a=listOf("block","round","led","ascii");choose(L10n.text(R.string.menus_clock_font),a.map(L10n::valueName)){prefs.edit().putString("clockFont",a[it]).apply()}}
-            21->{val a=listOf("full","quiet","bare");choose(L10n.text(R.string.menus_lines),a.map(L10n::valueName)){prefs.edit().putString("lines",a[it]).apply()}}
-        }}
+        }.start()
+    }
+
+    /** Components that are not installed here; kept verbatim, never replaced by name. */
+    private fun missingApps(plan: BackupImport.Plan): List<String> {
+        val missing = LinkedHashSet<String>()
+        fun scan(raw: String?) {
+            val arr = raw ?: return
+            runCatching {
+                val a = JSONArray(arr)
+                for (i in 0 until a.length()) {
+                    val component = if (a.isNull(i)) null else a.optString(i)
+                    if (component.isNullOrEmpty()) continue
+                    val pkg = component.substringBefore('/')
+                    if (runCatching { packageManager.getPackageInfo(pkg, 0) }.isFailure) missing += component
+                }
+            }
+        }
+        scan(plan.values["dock_apps"] as? String)
+        scan(plan.values["favorite_apps"] as? String)
+        return missing.toList()
+    }
+
+    private fun sectionName(section: BackupCodec.Section): String = when (section) {
+        BackupCodec.Section.APPEARANCE -> L10n.text(R.string.menus_appearance)
+        BackupCodec.Section.LAUNCHER -> L10n.text(R.string.menus_backup_launcher)
+        BackupCodec.Section.TOOLS -> L10n.text(R.string.menus_backup_tools)
+        BackupCodec.Section.WEATHER -> L10n.text(R.string.menus_weather_location)
+        BackupCodec.Section.NOTES -> L10n.text(R.string.menus_backup_notes)
+        BackupCodec.Section.TASKS -> L10n.text(R.string.menus_backup_tasks)
+        BackupCodec.Section.LAYOUTS -> L10n.text(R.string.menus_layouts)
+    }
+
+    private fun showImportPreview(plan: BackupImport.Plan, missing: List<String>) {
+        val ink=Inks.get(prefs.getString("theme","phosphor"))
+        val present = plan.sections
+        if (present.isEmpty()) {
+            toast(L10n.text(R.string.menus_backup_invalid, "sections")); return
+        }
+        val items = present.map { sectionName(it) }
+        val checked = BooleanArray(items.size) { true }
+        val tasks = runCatching { JSONArray(plan.values["tools_todo"] as? String ?: "[]").length() }.getOrDefault(0)
+        val apps = runCatching {
+            val dock = JSONArray(plan.values["dock_apps"] as? String ?: "[]")
+            var count = 0
+            for (i in 0 until dock.length()) if (!dock.isNull(i)) count++
+            count + JSONArray(plan.values["favorite_apps"] as? String ?: "[]").length()
+        }.getOrDefault(0)
+        val body = buildString {
+            appendLine(L10n.text(R.string.menus_backup_info_file, plan.createdAt, plan.appVersion))
+            appendLine(L10n.text(R.string.menus_backup_info_counts, tasks, apps))
+            if (BackupCodec.Section.LAYOUTS in present) {
+                val layouts = runCatching {
+                    DashboardLibrary.parse(plan.values[DashboardLibrary.KEY] as? String ?: "")?.items?.size ?: 0
+                }.getOrDefault(0)
+                appendLine(L10n.text(R.string.menus_backup_info_layouts, layouts))
+            }
+            if (missing.isNotEmpty()) appendLine(L10n.text(R.string.menus_backup_missing, missing.joinToString(", ")))
+            if (present.any { it.personal }) appendLine(L10n.text(R.string.menus_backup_warn_personal))
+            if (BackupCodec.Section.WEATHER in present) appendLine(L10n.text(R.string.menus_backup_warn_weather))
+            append(L10n.text(R.string.menus_backup_warn_replace))
+        }
+        TerminalOverlay.multiChoice(this, ink, L10n.text(R.string.menus_backup_preview_title),
+            items, checked, { i -> checked[i] = !checked[i] },
+            L10n.text(R.string.menus_backup_restore_confirm), {
+                applyImport(plan, present.filterIndexed { i, _ -> checked[i] }.toSet())
+            },
+            L10n.text(R.string.common_cancel), null, body)
+    }
+
+    private fun applyImport(plan: BackupImport.Plan, sections: Set<BackupCodec.Section>) {
+        BackupImport.apply(this, prefs, plan, sections) { result ->
+            when (result) {
+                BackupImport.Apply.Ok -> {
+                    val city = (plan.values["weather_city"] as? String).orEmpty().trim()
+                    if (BackupCodec.Section.WEATHER in sections &&
+                        city != prefs.getString("weather_cache_city", "").orEmpty().trim()) {
+                        // Drop the dependent cache so the old city cannot leak into
+                        // the dashboard until the new fetch lands.
+                        prefs.edit().remove("weather_cache").remove("weather_cache_city")
+                            .remove("weather_cache_time").apply()
+                    }
+                    toast(L10n.text(R.string.menus_backup_restored))
+                    recreate()
+                }
+                BackupImport.Apply.Busy -> toast(L10n.text(R.string.menus_backup_busy))
+                BackupImport.Apply.SnapshotFailed ->
+                    toast(L10n.text(R.string.menus_backup_snapshot_failed))
+                is BackupImport.Apply.CommitFailed -> {
+                    toast(if (result.verified) L10n.text(R.string.menus_backup_commit_failed)
+                          else L10n.text(R.string.menus_backup_commit_unverified))
+                    recreate()
+                }
+            }
+        }
+    }
+
+    fun rollbackBackup() {
+        val ink=Inks.get(prefs.getString("theme","phosphor"))
+        TerminalOverlay.message(this, ink, L10n.text(R.string.menus_backup_rollback),
+            L10n.text(R.string.menus_backup_rollback_confirm),
+            L10n.text(R.string.menus_continue), {
+                BackupImport.rollback(this, prefs) { ok ->
+                    toast(if (ok) L10n.text(R.string.menus_backup_rolled_back)
+                          else L10n.text(R.string.menus_backup_failed, ""))
+                    if (ok) recreate()
+                }
+            },
+            L10n.text(R.string.common_cancel), null)
+    }
+
+    fun deleteBackupSnapshot() {
+        val ink=Inks.get(prefs.getString("theme","phosphor"))
+        TerminalOverlay.message(this, ink, L10n.text(R.string.menus_backup_delete_snapshot),
+            L10n.text(R.string.menus_backup_delete_snapshot_confirm),
+            L10n.text(R.string.menus_continue), {
+                BackupImport.deleteSnapshot(this)
+                toast(L10n.text(R.string.menus_backup_snapshot_deleted))
+            },
+            L10n.text(R.string.common_cancel), null)
+    }
+    internal fun setDefaultLauncher() {
+        if(Build.VERSION.SDK_INT>=29){val role=getSystemService(RoleManager::class.java);if(role.isRoleHeld(RoleManager.ROLE_HOME))toast(L10n.text(R.string.menus_already_default)) else if(role.isRoleAvailable(RoleManager.ROLE_HOME))startActivityForResult(role.createRequestRoleIntent(RoleManager.ROLE_HOME),41) else open(Intent(Settings.ACTION_HOME_SETTINGS))} else open(Intent(Settings.ACTION_HOME_SETTINGS))
     }
     fun artSettings() {
         choose(L10n.text(R.string.menus_offline_art),listOf(
@@ -310,7 +573,7 @@ class MainActivity : Activity(), LauncherHost {
             4->{prefs.edit().remove("weather_city").remove("weather_cache").putBoolean("weather_enabled",false).apply();device.refreshWeather()}
         }}
     }
-    private fun permissions() {
+    internal fun permissions() {
         choose(L10n.text(R.string.menus_optional_access),listOf(L10n.text(R.string.menus_notifications_media),L10n.text(R.string.menus_calendar_events),L10n.text(R.string.menus_weather_permission),L10n.text(R.string.menus_camera_torch),L10n.text(R.string.menus_bluetooth_state),L10n.text(R.string.menus_timer_notifications),L10n.text(R.string.menus_precise_alarm),L10n.actionName("do not disturb"))){n->when(n){
             0->open(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
             1->permission(Manifest.permission.READ_CALENDAR){device.refreshCalendar()}
@@ -322,7 +585,7 @@ class MainActivity : Activity(), LauncherHost {
             7->open(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
         }}
     }
-    private fun editQuick() {
+    internal fun editQuick() {
         val actions=listOf("torch","wifi","bluetooth","sound","do not disturb","location","battery saver","settings","internet","alarm","calendar","camera","calc","notifications","display","volume","airplane mode","hotspot","search","voicenote")
         val chosen=terminal.quickNames().toMutableList()
         val checked=actions.map{it in chosen}.toBooleanArray()
@@ -353,15 +616,5 @@ class MainActivity : Activity(), LauncherHost {
             names.add("voicenote")
             prefs.edit().putString("quick", JSONArray(names).toString()).apply()
         }
-    }
-    private fun lockSettings() {
-        choose(L10n.text(R.string.menus_live_wallpaper),listOf(L10n.text(R.string.menus_set_wallpaper),L10n.text(R.string.menus_theme_value,L10n.valueName(prefs.getString("lockTheme","match")!!)),L10n.text(R.string.menus_clock_value,L10n.onOff(prefs.getBoolean("lockClock",true))),L10n.text(R.string.menus_weather_value,L10n.onOff(prefs.getBoolean("lockWeather",true))),L10n.text(R.string.menus_battery_value,L10n.onOff(prefs.getBoolean("lockBattery",true))),L10n.text(R.string.menus_event_value,L10n.onOff(prefs.getBoolean("lockEvent",true))),L10n.text(R.string.menus_notifications_value,L10n.onOff(prefs.getBoolean("lockNotifications",true))),L10n.text(R.string.menus_lock_stat_value,L10n.valueName(prefs.getString("lockStat","none")!!)))){n->when(n){
-            0->{
-                val ink=Inks.get(prefs.getString("theme","phosphor"))
-                TerminalOverlay.message(this,ink,L10n.text(R.string.menus_android_clock),L10n.text(R.string.menus_wallpaper_instructions),L10n.text(R.string.menus_continue),{open(Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).putExtra(WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT,ComponentName(this,PhosphorWallpaper::class.java)))},L10n.text(R.string.common_cancel),null)
-            }
-            1->{val a=listOf("match")+Inks.all.map{it.name};choose(L10n.text(R.string.menus_lock_theme),a.map(L10n::valueName)){prefs.edit().putString("lockTheme",a[it]).apply()}}
-            else->{if(n==7){val a=listOf("none","battery","day","year","weather");choose(L10n.text(R.string.menus_lock_stat),a.map(L10n::valueName)){prefs.edit().putString("lockStat",a[it]).apply()}} else {val key=listOf("lockClock","lockWeather","lockBattery","lockEvent","lockNotifications")[n-2];prefs.edit().putBoolean(key,!prefs.getBoolean(key,true)).apply()}}
-        }}
     }
 }

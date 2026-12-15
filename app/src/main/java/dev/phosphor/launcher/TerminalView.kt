@@ -24,7 +24,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.*
 
-class TerminalView(private val host:MainActivity):View(host) {
+class TerminalView(    internal val host:MainActivity):View(host) {
     var running=false
         set(value){field=value;if(!value)cancelMotion()}
     var pageIndex=0
@@ -36,9 +36,15 @@ class TerminalView(private val host:MainActivity):View(host) {
         set(value){cancelMotion();scrollOffset=value.coerceAtLeast(0f)}
     private var transientPage:String?=null
     private val tools=Tools(host)
+    val editor=DashboardEditor(this)
     private val eyeCandy=EyeCandy()
     private val calendarWidget=CalendarWidget(host)
     private val crtEffect=CrtEffect()
+    private var layoutSource:String?=null
+    private var layout:DashboardLayout?=null
+    private var layoutRects:List<DashboardGrid.Px?>?=null
+    private var layoutGeomKey=""
+    private var layoutOverflow=false
     private val scroller=OverScroller(host)
     private val viewConfig=ViewConfiguration.get(host)
     private var velocityTracker:VelocityTracker?=null
@@ -50,10 +56,13 @@ class TerminalView(private val host:MainActivity):View(host) {
     private var downInAppList=false
     private var scrollDragging=false
     private var gestureAxis=0
-    private var quickVisible=false
-    private var quickScroll=0f
-    private var quickMaxScroll=0f
-    private var quickLeft=0f;private var quickRight=0f;private var quickTop=0f;private var quickBottom=0f
+    private class QuickZone {
+        var scroll=0f;var max=0f
+        var left=0f;var right=0f;var top=0f;var bottom=0f
+        var visible=false
+    }
+    private val quickZones=HashMap<String,QuickZone>()
+    private var activeQuickZone:QuickZone?=null
     private var downInQuick=false
     private var quickDragging=false
     private val quickScroller=OverScroller(host)
@@ -109,9 +118,10 @@ class TerminalView(private val host:MainActivity):View(host) {
         weatherLabelTime=Long.MIN_VALUE
         accessibilityPage=null
     }
-    fun close(){cancelMotion();tools.close()}
+    fun close(){cancelMotion();tools.close();if(editor.active)editor.close()}
     fun home(){host.finishPageTransition();transientPage=null;pageIndex=0;drawerScroll=0f;invalidate()}
-    fun showPage(page:String){transientPage=page;host.drawer(false);invalidate()}
+    fun showPage(page:String){host.closeSettingsMenu();transientPage=page;host.drawer(false);invalidate()}
+    fun currentPage():String { val pages=host.pages(); return if(drawer)"apps" else transientPage?:pages[pageIndex.coerceIn(0,pages.lastIndex)] }
     fun voiceNoteToNotes(text:String){tools.insertVoiceNote(text);showPage("notes")}
     fun finishPreview(){host.finishPageTransition();cancelMotion();transientPage=null}
     fun quickNames():List<String> {
@@ -139,13 +149,16 @@ class TerminalView(private val host:MainActivity):View(host) {
         val isAppList=page=="apps"||page=="favorites"
         if(appListVisible && !isAppList)cancelMotion()
         appListVisible=isAppList
-        quickVisible=false
-        header(u,page)
+        quickZones.values.forEach{it.visible=false}
         host.art.beginFrame()
+        if(editor.active){
+            editor.draw(u)
+        } else {
+        header(u,page)
         if(drawer)drawApps(u,108f,logicalHeight-150f) else {
             val y=43f;val h=logicalHeight-87f
             when(page){
-                "dashboard"->dashboard(u,y,h)
+                "dashboard"->{refreshLayout();if(layout!=null)customDashboard(u,y,h)else dashboard(u,y,h)}
                 "weather"->{clock(u,y,h*.2f);weather(u,16f,y+h*.22f,508f,h*.76f,true)}
                 "inbox"->{clock(u,y,h*.19f);var top=y+h*.21f;val m=host.device.media;if(m!=null){media(u,16f,top,508f,135f);top+=149};log(u,16f,top,508f,y+h-top)}
                 "monitor"->{clock(u,y,h*.2f);system(u,16f,y+h*.23f,508f,h*.23f);net(u,16f,y+h*.48f,508f,h*.5f)}
@@ -161,14 +174,16 @@ class TerminalView(private val host:MainActivity):View(host) {
             }
         }
         footer(u)
+        }
         glass(u)
-        ripple(u)
+        if(!editor.active)ripple(u)
         val boot=(SystemClock.uptimeMillis()-birth)/650f
         if(boot<1f){u.rect(0f,0f,540f,logicalHeight*(1-boot)/2,ink.bg);u.rect(0f,logicalHeight*(1+boot)/2,540f,logicalHeight*(1-boot)/2,ink.bg);u.line(10f,logicalHeight/2,530f,logicalHeight/2,TerminalUi.withAlpha(ink.bright,((1-boot)*255).toInt()),2f)}
         targets=u.targets
         canvas.restoreToCount(saved)
         host.art.endFrame()
-        if(accessibilityPage!=page||accessibilityIndex!=pageIndex||accessibilityCount!=pages.size){
+        if(editor.active&&accessibilityPage!="editor"){accessibilityPage="editor";accessibilityIndex=-1;contentDescription=L10n.text(R.string.term_editor_title)}
+        if(!editor.active&&(accessibilityPage!=page||accessibilityIndex!=pageIndex||accessibilityCount!=pages.size)){
             accessibilityPage=page;accessibilityIndex=pageIndex;accessibilityCount=pages.size
             contentDescription=L10n.text(R.string.term_page_accessibility,L10n.pageName(page),pageIndex+1,pages.size)
         }
@@ -377,19 +392,22 @@ class TerminalView(private val host:MainActivity):View(host) {
             }
         }
     }
-    private fun quick(u:TerminalUi,x:Float,y:Float,w:Float,h:Float) {
+    private fun quick(u:TerminalUi,x:Float,y:Float,w:Float,h:Float,blockId:String="main") {
         val actions=quickNames();val d=host.device;u.panel(L10n.text(R.string.term_quick),x,y,w,h,L10n.text(R.string.common_edit))
         val rowH=44f*u.fontScale
         val top=y+30f;val bottom=y+h-6f
         val contentH=bottom-top
-        quickVisible=true;quickLeft=x+2f;quickRight=x+w-2f;quickTop=top;quickBottom=bottom
-        quickMaxScroll=max(0f,actions.size*rowH-contentH)
-        quickScroll=quickScroll.coerceIn(0f,quickMaxScroll)
+        // Per-block scroll state: user layouts may show several quick panels,
+        // each with its own offset; the stock dashboard keeps the single "main".
+        val zone=quickZones.getOrPut(blockId){QuickZone()}
+        zone.visible=true;zone.left=x+2f;zone.right=x+w-2f;zone.top=top;zone.bottom=bottom
+        zone.max=max(0f,actions.size*rowH-contentH)
+        zone.scroll=zone.scroll.coerceIn(0f,zone.max)
         val saved=u.canvas.save()
         u.canvas.clipRect(x+2f,top,x+w-4f,bottom)
         actions.forEachIndexed{i,name->
             val state=when(name){"torch"->if(d.torch)"on" else "off";"wifi"->if(d.wifi)"on" else "off";"bluetooth"->if(d.bluetooth)"on" else "off";"sound"->when(d.sound){"sound"->"ring";"vibrate"->"vibr";"silent"->"mute";else->"—"};"do not disturb"->if(d.dnd)"on" else "off";"location"->if(d.location)"on" else "off";"battery saver"->if(d.saver)"on" else "off";else->"↗"}
-            val yy=top+i*rowH-quickScroll
+            val yy=top+i*rowH-zone.scroll
             val hitTop=max(top,yy);val hitBottom=min(bottom,yy+rowH)
             if(hitBottom<=hitTop)return@forEachIndexed
             val on=state!="off" && state!="mute" && state!="—"
@@ -398,17 +416,100 @@ class TerminalView(private val host:MainActivity):View(host) {
             if(i%2==0)u.rect(x+4f,yy+1f,w-8f,rowH-3f,TerminalUi.withAlpha(u.ink.dim,26))
             u.dot(x+14f,yy+rowH/2f,3f,if(on)u.ink.accent else u.ink.dim)
             val sw=u.textWidth(stateLabel,18f)
-            val right=x+w-(if(quickMaxScroll>0f)22f else 14f)
+            val right=x+w-(if(zone.max>0f)22f else 14f)
             u.text(label,x+30f,ty,20f,if(on)u.ink.fg else u.ink.dim,right-sw-8f-(x+30f))
             u.text(stateLabel,right-sw,ty,18f,if(on)u.ink.accent else u.ink.dim)
             u.hit(L10n.text(R.string.term_action_state,label,stateLabel),x+2f,hitTop,w-4f,hitBottom-hitTop){host.quick(name)}
         }
         u.canvas.restoreToCount(saved)
-        if(quickMaxScroll>0f){
+        if(zone.max>0f){
             val thumbH=max(24f,contentH*contentH/(actions.size*rowH))
-            u.rect(x+w-9f,top+(contentH-thumbH)*(quickScroll/quickMaxScroll),3f,thumbH,u.ink.dim)
+            u.rect(x+w-9f,top+(contentH-thumbH)*(zone.scroll/zone.max),3f,thumbH,u.ink.dim)
         }
-        u.hit(L10n.text(R.string.term_edit_quick),x+w-72,y-3,72f,28f){host.settings()}
+        u.hit(L10n.text(R.string.term_edit_quick),x+w-72,y-3,72f,28f){host.editQuick()}
+    }
+    private fun quickZoneAt(x:Float,y:Float):QuickZone? =
+        quickZones.values.firstOrNull{it.visible&&it.max>0f&&x>=it.left&&x<=it.right&&y>=it.top&&y<=it.bottom}
+    private fun refreshLayout() {
+        val raw=host.prefs.getString(DashboardLibrary.KEY,"")?: ""
+        if(raw==layoutSource)return
+        layoutSource=raw
+        layout=DashboardLibrary.activeLayout(DashboardLibrary.load(host.prefs))
+        layoutRects=null
+    }
+    private fun customDashboard(u:TerminalUi,y:Float,h:Float) {
+        val lay=layout?:return dashboard(u,y,h)
+        val key="${lay.name}|${lay.blocks.hashCode()}|${u.fontScale}|${logicalHeight}"
+        if(layoutRects==null||layoutGeomKey!=key){
+            val placed=DashboardGrid.place(lay.blocks.map{it.cell()},lay.blocks.map{minSizeFor(it,u,h)})
+            layoutRects=DashboardGrid.pixels(placed,y,h,16f,10f,540f)
+            layoutGeomKey=key
+            // 24 rows on a short area (landscape tablet) leaves unreadable
+            // slivers; fall back to the adaptive stock screen like overflow.
+            val cellH=(h-10f*(DashboardGrid.ROWS-1))/DashboardGrid.ROWS
+            layoutOverflow=placed.any{it==null}||cellH<6f
+        }
+        if(layoutOverflow){
+            // Not enough room on this screen: keep the source untouched and show
+            // the adaptive stock layout with an explanation instead.
+            dashboard(u,y,h)
+            u.text(L10n.text(R.string.term_layout_overflow),16f,y+h-26f,16f,u.ink.warn,508f)
+            return
+        }
+        lay.blocks.forEachIndexed{i,b->
+            val p=layoutRects!![i]?:return@forEachIndexed
+            val saved=u.canvas.save()
+            u.canvas.clipRect(p.x,p.y,p.x+p.w,p.y+p.h)
+            drawBlock(u,p.x,p.y,p.w,p.h,b)
+            u.canvas.restoreToCount(saved)
+        }
+    }
+    private fun minSizeFor(b:DashboardBlock,u:TerminalUi,h:Float):Pair<Int,Int> =
+        DashboardGrid.minSizeFor(b.kind,u.fontScale)
+    internal fun drawBlock(u:TerminalUi,x:Float,y:Float,w:Float,h:Float,b:DashboardBlock) {
+        when(b.kind){
+            DashboardBlock.Kind.CLOCK->clockBlock(u,x,y,w,h,b)
+            DashboardBlock.Kind.WEATHER->weather(u,x,y,w,h,large=h>260f)
+            DashboardBlock.Kind.SYSTEM->system(u,x,y,w,h)
+            DashboardBlock.Kind.NET->net(u,x,y,w,h)
+            DashboardBlock.Kind.QUICK->quick(u,x,y,w,h,b.id)
+            DashboardBlock.Kind.MONTH->calendarWidget.draw(u,x,y,w,h,compact=h<300f)
+            DashboardBlock.Kind.EVENTS->eventsBlock(u,x,y,w,h)
+            DashboardBlock.Kind.MEDIA->media(u,x,y,w,h)
+            DashboardBlock.Kind.TASKS->tools.draw("todo",u,x,y,w,h)
+            DashboardBlock.Kind.VOICE->voiceBlock(u,x,y,w,h)
+        }
+    }
+    private fun clockBlock(u:TerminalUi,x:Float,y:Float,w:Float,h:Float,b:DashboardBlock) {
+        val zone=runCatching{ZoneId.of(b.options.optString("zone",""))}.getOrNull()?:ZoneId.systemDefault()
+        val now=ZonedDateTime.now(zone)
+        val is24=b.options.optString("fmt","24")!="12"
+        u.panel(L10n.text(R.string.term_block_clock),x,y,w,h,zone.id)
+        val clockH=min(h*.62f,w*.8f)
+        u.clock(now.format(DateTimeFormatter.ofPattern(if(is24)"HH:mm" else "hh:mm")),x+8,y+6,w-16,clockH,blinkColon=true,shadow=true,style=host.prefs.getString("clockFont","block")?: "block")
+        if(h>70f)u.text(now.format(DateTimeFormatter.ofPattern("ss")),x+w-40f,y+clockH-16,18f,u.ink.accent)
+        if(!is24&&h>70f)u.text(L10n.text(if(now.hour<12)R.string.term_am else R.string.term_pm),x+w-72f,y+8,14f,u.ink.dim)
+        if(h>95f)u.text(now.format(dateFormatter).lowercase(L10n.locale),x+10,y+clockH+8,18f/u.fontScale,u.ink.fg,w-20)
+        u.hit(L10n.text(R.string.term_clock_alarms),x,y,w,h){host.open(Intent(AlarmClock.ACTION_SHOW_ALARMS))}
+    }
+    private fun eventsBlock(u:TerminalUi,x:Float,y:Float,w:Float,h:Float) {
+        u.panel(L10n.text(R.string.term_block_events),x,y,w,h,L10n.pageName("agenda"))
+        val zone=ZoneId.systemDefault();val now=System.currentTimeMillis()
+        val upcoming=host.device.events.filter{it.end>=now}.sortedBy{it.start}.take(max(1,(h/44f).toInt()))
+        if(upcoming.isEmpty())u.text(L10n.text(R.string.term_no_events),x+10,y+34,17f,u.ink.dim,w-20)
+        upcoming.forEachIndexed{i,ev->
+            val yy=y+30+i*40
+            val time=if(ev.allDay)L10n.text(R.string.term_all_day) else Instant.ofEpochMilli(ev.start).atZone(zone).format(DateTimeFormatter.ofPattern("HH:mm"))
+            u.text(time,x+10,yy,17f,u.ink.accent,66f)
+            u.text(ev.title,x+82,yy,17f,u.ink.fg,w-94)
+        }
+        u.hit(L10n.text(R.string.term_open_calendar),x,y,w,h){host.open(Intent(Intent.ACTION_VIEW,Uri.parse("content://com.android.calendar/time/${System.currentTimeMillis()}")))}
+    }
+    private fun voiceBlock(u:TerminalUi,x:Float,y:Float,w:Float,h:Float) {
+        u.panel(L10n.text(R.string.term_block_voice),x,y,w,h)
+        u.text("●",x+w/2-4f,y+h*.32f,26f,u.ink.accent)
+        u.text(L10n.actionName("voicenote"),x+8,y+h-32,16f,u.ink.fg,w-16)
+        u.hit(L10n.text(R.string.term_block_voice),x,y,w,h){host.quick("voicenote")}
     }
     private fun calendar(u:TerminalUi,x:Float,y:Float,w:Float,h:Float) {
         val now=LocalDate.now();val month=now.withDayOfMonth(1);val first=month.dayOfWeek.value-1
@@ -620,7 +721,7 @@ class TerminalView(private val host:MainActivity):View(host) {
     override fun onSizeChanged(w:Int,h:Int,oldw:Int,oldh:Int){super.onSizeChanged(w,h,oldw,oldh);host.finishPageTransition(true);cancelMotion()}
     override fun computeScroll(){
         if(quickScroller.computeScrollOffset()){
-            quickScroll=(quickScroller.currY/scale).coerceIn(0f,quickMaxScroll)
+            activeQuickZone?.let{z->z.scroll=(quickScroller.currY/scale).coerceIn(0f,z.max)}
             postInvalidateOnAnimation()
             return
         }
@@ -631,6 +732,7 @@ class TerminalView(private val host:MainActivity):View(host) {
     }
     override fun onTouchEvent(e:MotionEvent):Boolean {
         if(host.isChangingPage){cancelMotion();return true}
+        if(editor.active){editor.onTouch(e);return true}
         if(e.actionMasked!=MotionEvent.ACTION_DOWN&&gestureCancelled)return true
         val x=e.x/scale;val y=e.y/scale
         when(e.actionMasked){
@@ -639,7 +741,8 @@ class TerminalView(private val host:MainActivity):View(host) {
                 cancelMotion()
                 downX=x;downY=y;lastY=y;downTime=SystemClock.uptimeMillis();held=false;moving=false;gestureAxis=0;gestureCancelled=false
                 downInAppList=appListVisible&&x in 16f..524f&&y>=appListTop&&y<appListBottom
-                downInQuick=quickVisible&&quickMaxScroll>0f&&x>=quickLeft&&x<=quickRight&&y>=quickTop&&y<=quickBottom
+                activeQuickZone=quickZoneAt(x,y)
+                downInQuick=activeQuickZone!=null
                 if(downInAppList||downInQuick){velocityTracker=VelocityTracker.obtain().also{it.addMovement(e)};pointerId=e.getPointerId(0)}
                 rippleX=x;rippleY=y;rippleTime=downTime
                 if(!suppressClick)postDelayed(holdAction,ViewConfiguration.getLongPressTimeout().toLong())
@@ -655,7 +758,7 @@ class TerminalView(private val host:MainActivity):View(host) {
                 }
                 if((downInAppList||downInQuick)&&gestureAxis==1){
                     scrollDragging=true
-                    if(downInQuick){quickDragging=true;quickScroll=(quickScroll+lastY-y).coerceIn(0f,quickMaxScroll)}
+                    if(downInQuick){quickDragging=true;activeQuickZone?.let{z->z.scroll=(z.scroll+lastY-y).coerceIn(0f,z.max)}}
                     else scrollOffset=(scrollOffset+lastY-y).coerceIn(0f,maxListScroll)
                     invalidate()
                 }
@@ -671,8 +774,9 @@ class TerminalView(private val host:MainActivity):View(host) {
                         tracker.computeCurrentVelocity(1000,viewConfig.scaledMaximumFlingVelocity.toFloat())
                         val speed=if(pointerId>=0)-tracker.getYVelocity(pointerId) else 0f
                         if(abs(speed)>=viewConfig.scaledMinimumFlingVelocity){
-                            if(quickDragging&&quickMaxScroll>0f){
-                                quickScroller.fling(0,(quickScroll*scale).roundToInt(),0,speed.roundToInt(),0,0,0,(quickMaxScroll*scale).roundToInt())
+                            val zone=activeQuickZone
+                            if(quickDragging&&zone!=null&&zone.max>0f){
+                                quickScroller.fling(0,(zone.scroll*scale).roundToInt(),0,speed.roundToInt(),0,0,0,(zone.max*scale).roundToInt())
                                 postInvalidateOnAnimation()
                             } else if(maxListScroll>0f){
                                 scroller.fling(0,(scrollOffset*scale).roundToInt(),0,speed.roundToInt(),0,0,0,(maxListScroll*scale).roundToInt())
@@ -698,7 +802,7 @@ class TerminalView(private val host:MainActivity):View(host) {
                     // threshold must not eat the tap (ripple already played, user sees nothing).
                     targets.lastOrNull{it.rect.contains(x,y)}?.click?.invoke();performClick()
                 }
-                scrollDragging=false;downInAppList=false;downInQuick=false;quickDragging=false
+                scrollDragging=false;downInAppList=false;downInQuick=false;quickDragging=false;activeQuickZone=null
                 return true
             }
             MotionEvent.ACTION_CANCEL->{cancelMotion();return true}

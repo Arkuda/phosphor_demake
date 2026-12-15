@@ -51,8 +51,8 @@ android {
         applicationId = "dev.phosphor.launcher"
         minSdk = 26
         targetSdk = 35
-        versionCode = 18
-        versionName = "1.8.2"
+        versionCode = 19
+        versionName = "1.8.3"
         // The sherpa-onnx AAR ships four ABIs; keep the two that matter (phone + emulator).
         ndk { abiFilters.addAll(listOf("arm64-v8a", "x86_64")) }
     }
@@ -65,4 +65,7 @@ tasks.named("preBuild") { dependsOn("downloadSherpaOnnxAar") }
 
 dependencies {
     implementation(files(sherpaAar))
+    // Unit tests for the backup codec: real JVM org.json, not the android.jar stub.
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
 }
