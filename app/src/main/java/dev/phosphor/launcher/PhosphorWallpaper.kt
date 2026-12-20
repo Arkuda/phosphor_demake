@@ -56,6 +56,7 @@ class PhosphorWallpaper:WallpaperService() {
                 val choice=prefs.getString("lockTheme","match");val ink=Inks.get(if(choice=="match")prefs.getString("theme","phosphor") else choice)
                 canvas.drawColor(ink.bg);val scale=canvas.width/540f;canvas.scale(scale,scale);val h=canvas.height/scale
                 val u=TerminalUi(canvas,ink,540f,h,SystemClock.uptimeMillis()/1000f,frames=prefs.getBoolean("frames",true),lines=prefs.getString("lines","full") ?: "full")
+                if(WinterAtmosphere.active(ink)) WinterAtmosphere.draw(u,prefs,device.saver)
                 // System clock and notifications own the top third; never pretend to replace them.
                 val now=LocalDateTime.now();val clockY=h*.44f
                 val lockStat=prefs.getString("lockStat","none")?:"none"

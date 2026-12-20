@@ -144,7 +144,8 @@ class TerminalView(    internal val host:MainActivity):View(host) {
         val t=SystemClock.uptimeMillis()/1000f
         val font=when(host.prefs.getString("textSize","medium")){"small"->.9f;"large"->1.12f;"xl"->1.27f;else->1f}
         val u=TerminalUi(canvas,ink,540f,logicalHeight,t,font*systemFont,host.prefs.getBoolean("frames",true),host.prefs.getString("lines","full") ?: "full")
-        ambience(u)
+        if(WinterAtmosphere.active(ink)) WinterAtmosphere.draw(u,host.prefs,host.device.saver)
+        else ambience(u)
         val pages=host.pages();pageIndex=pageIndex.coerceIn(0,pages.lastIndex)
         val page=if(drawer)"apps" else transientPage?:pages[pageIndex]
         gestures.beginFrame(scale,!editor.active&&(page=="apps"||page=="favorites"))

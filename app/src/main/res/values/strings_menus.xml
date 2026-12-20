@@ -46,7 +46,15 @@
     <string name="menus_move_favorite">move %1$s to position</string>
     <string name="menus_language_value">language · %1$s</string>
     <string name="menus_language">language</string>
-    <string name="menus_inks">fourteen inks</string>
+    <string name="menus_inks">color themes</string>
+    <string name="value_polar_night">Polar Night</string>
+    <string name="value_soviet_winter">Soviet Winter</string>
+    <string name="menus_frost">frost</string>
+    <string name="menus_aurora">northern lights</string>
+    <string name="menus_lamps">station lights</string>
+    <string name="menus_winter_low">low</string>
+    <string name="menus_winter_mid">medium</string>
+    <string name="menus_winter_high">high</string>
     <string name="menus_ambience">ambience</string>
     <string name="menus_temperature_wind">temperature / wind</string>
     <string name="menus_celsius">Celsius · km/h</string>

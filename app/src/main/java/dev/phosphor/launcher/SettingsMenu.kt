@@ -42,6 +42,7 @@ class SettingsMenu(private val host: MainActivity, openWeather: Boolean) {
         /** Keys whose change must redraw the panel; volatile caches are ignored. */
         val WATCHED = setOf(
             "language", "theme", "textSize", "ambience", "crt", "frames", "lines",
+            "winterSnow", "winterFrost", "winterLight",
             "clock24", "clockFont", "units", "pageAnimation", "pages", "quick", "ascii_piece",
             "weather_art", "weather_city", "weather_enabled",
             "lockTheme", "lockClock", "lockWeather", "lockBattery", "lockEvent",
@@ -206,7 +207,21 @@ class SettingsMenu(private val host: MainActivity, openWeather: Boolean) {
             }
             "appearance" -> {
                 row(col, ink, Row("theme", L10n.text(R.string.menus_theme), L10n.valueName(prefs.getString("theme", "phosphor")!!)) { chooseTheme() })
-                row(col, ink, Row("ambience", L10n.text(R.string.menus_ambience), L10n.valueName(prefs.getString("ambience", "rain")!!)) { chooseAmbience() })
+                if (WinterAtmosphere.active(ink)) {
+                    val levels = listOf(R.string.common_off, R.string.menus_winter_low,
+                        R.string.menus_winter_mid, R.string.menus_winter_high).map { L10n.text(it) }
+                    fun effect(key: String, label: Int) {
+                        val title = L10n.text(label)
+                        row(col, ink, Row(key, title, levels[prefs.getInt(key, 2)]) {
+                            host.choose(title, levels) { prefs.edit().putInt(key, it).apply() }
+                        })
+                    }
+                    effect("winterSnow", R.string.value_snow)
+                    effect("winterFrost", R.string.menus_frost)
+                    effect("winterLight", if (ink.name == "polar_night") R.string.menus_aurora else R.string.menus_lamps)
+                } else {
+                    row(col, ink, Row("ambience", L10n.text(R.string.menus_ambience), L10n.valueName(prefs.getString("ambience", "rain")!!)) { chooseAmbience() })
+                }
                 row(col, ink, Row("crt", L10n.text(R.string.menus_crt), L10n.onOff(prefs.getBoolean("crt", true))) { toggle("crt", true) })
                 row(col, ink, Row("frames", L10n.text(R.string.menus_frames), L10n.onOff(prefs.getBoolean("frames", true))) { toggle("frames", true) })
                 row(col, ink, Row("lines", L10n.text(R.string.menus_lines), L10n.valueName(prefs.getString("lines", "full")!!)) { chooseLines() })

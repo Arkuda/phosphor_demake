@@ -46,7 +46,15 @@
     <string name="menus_move_favorite">куда переместить «%1$s»</string>
     <string name="menus_language_value">язык · %1$s</string>
     <string name="menus_language">язык</string>
-    <string name="menus_inks">четырнадцать палитр</string>
+    <string name="menus_inks">цветовые темы</string>
+    <string name="value_polar_night">Полярная ночь</string>
+    <string name="value_soviet_winter">Советская зима</string>
+    <string name="menus_frost">иней</string>
+    <string name="menus_aurora">северное сияние</string>
+    <string name="menus_lamps">огни станции</string>
+    <string name="menus_winter_low">слабо</string>
+    <string name="menus_winter_mid">умеренно</string>
+    <string name="menus_winter_high">сильно</string>
     <string name="menus_ambience">атмосфера</string>
     <string name="menus_temperature_wind">температура / ветер</string>
     <string name="menus_celsius">Цельсий · км/ч</string>
