@@ -305,28 +305,33 @@ class TerminalView(    internal val host:MainActivity):View(host) {
         }
     }
     private fun dashboard(u:TerminalUi,y:Float,h:Float) {
-        if(h<850f || u.fontScale>1.05f) {
-            clock(u,y,h*.23f)
-            val wy=y+h*.23f+14f
-            weather(u,16f,wy,508f,h*.44f,false)
-            var ly=wy+h*.44f+14f
-            if(host.device.media!=null && h>850f){media(u,16f,ly,508f,136f);ly+=150f}
-            calendarWidget.draw(u,16f,ly,508f,max(60f,y+h-ly),compact=true)
+        val gap=14f
+        val usable=h-4*gap
+        val quickHeight=max(usable*.22f,67f*u.fontScale+12f)
+        val agendaHeight=max(usable*.10f,40f*u.fontScale+18f)
+        val overviewHeight=usable-quickHeight-agendaHeight
+        if(overviewHeight<240f){
+            quick(u,275f,y,248f,h)
+            val weatherHeight=h*.65f
+            weather(u,16f,y,248f,weatherHeight,false)
+            calendarWidget.draw(u,16f,y+weatherHeight+gap,248f,h-weatherHeight-gap,compact=true)
             return
         }
-        val clockH=h*.195f;clock(u,y,clockH)
-        val sysY=y+clockH+15;val sysH=h*.16f
-        system(u,16f,sysY,248f,sysH);net(u,275f,sysY,248f,sysH)
-        val wxY=sysY+sysH+16;val wxH=h*.285f
-        weather(u,16f,wxY,508f,wxH,false)
-        val rowY=wxY+wxH+16;val rowH=h*.203f
-        if(host.device.media==null){quick(u,16f,rowY,248f,rowH);calendar(u,275f,rowY,248f,rowH)}
-        val logY=rowY+rowH+15
-        if(host.device.media!=null) {
-            val mediaHeight=min(130f,h*.14f)
-            media(u,16f,rowY,508f,mediaHeight)
-            calendarWidget.draw(u,16f,rowY+mediaHeight+14f,508f,max(56f,y+h-rowY-mediaHeight-14f),compact=true)
-        } else calendarWidget.draw(u,16f,logY,508f,max(56f,y+h-logY),compact=true)
+
+        val clockHeight=overviewHeight*.30f
+        clock(u,y,clockHeight)
+        val statusY=y+clockHeight+gap
+        val statusHeight=overviewHeight*.25f
+        system(u,16f,statusY,248f,statusHeight)
+        net(u,275f,statusY,248f,statusHeight)
+        val weatherY=statusY+statusHeight+gap
+        val weatherHeight=overviewHeight-clockHeight-statusHeight
+        weather(u,16f,weatherY,508f,weatherHeight,false)
+        val rowY=weatherY+weatherHeight+gap
+        quick(u,16f,rowY,248f,quickHeight)
+        calendar(u,275f,rowY,248f,quickHeight)
+        val agendaY=rowY+quickHeight+gap
+        calendarWidget.draw(u,16f,agendaY,508f,agendaHeight,compact=true)
     }
     private fun system(u:TerminalUi,x:Float,y:Float,w:Float,h:Float) {
         val d=host.device;u.panel(L10n.text(R.string.term_sys),x,y,w,h)
@@ -357,15 +362,18 @@ class TerminalView(    internal val host:MainActivity):View(host) {
     private fun speed(n:Long):String=when{n<0->"—";n>=1024*1024->L10n.text(R.string.term_speed_mb,n/1048576.0);n>=1024->L10n.text(R.string.term_speed_kb,n/1024);else->L10n.text(R.string.term_speed_bytes,n)}
     private fun net(u:TerminalUi,x:Float,y:Float,w:Float,h:Float) {
         val d=host.device;u.panel(L10n.text(R.string.term_net),x,y,w,h,d.networkName)
-        u.text("↓ ${speed(d.rxSpeed)}",x+6,y+25,18f,u.ink.fg,w*.52f);u.text("↑${speed(d.txSpeed)}",x+w*.60f,y+25,18f,u.ink.fg,w*.39f)
+        val top=y+max(25f,22f*u.fontScale)
+        val size=min(18f,(y+h-top-8f)/(2.5f*u.fontScale)).coerceAtLeast(0f)
+        val line=size*u.fontScale+3f
+        u.text("↓ ${speed(d.rxSpeed)}",x+6,top,size,u.ink.fg,w*.52f);u.text("↑${speed(d.txSpeed)}",x+w*.60f,top,size,u.ink.fg,w*.39f)
         val history=d.networkHistory;val peak=history.maxOfOrNull{max(it.first,it.second)}?:0L
-        val gy=y+55;val gh=max(15f,h-85);val steps=max(1,history.size-1)
+        val gy=top+line+8f;val gh=max(0f,y+h-line-7f-gy);val steps=max(1,history.size-1)
         u.line(x+9,gy+gh,x+w-9,gy+gh,u.ink.faint)
         history.forEachIndexed{i,p->val px=x+9+(w-18)*i/steps;val ry=(p.first.toFloat()/max(1L,peak))*gh;val ty=(p.second.toFloat()/max(1L,peak))*gh
             for(k in 0..(ry/4).toInt())u.dot(px,gy+gh-k*4,1f,u.ink.accent)
             if(ty>1)u.dot(px+1.5f,gy+gh-ty,1f,u.ink.fg)
         }
-        u.text(L10n.text(R.string.term_net_peak,speed(peak)),x+6,y+h-24,18f,u.ink.dim,w-12)
+        u.text(L10n.text(R.string.term_net_peak,speed(peak)),x+6,y+h-line-4f,size,u.ink.dim,w-12)
         u.hit(L10n.text(R.string.term_internet_panel),x,y,w,h){host.quick("internet")}
     }
     private fun drawWeatherPage(u:TerminalUi,y:Float,h:Float) {
