@@ -22,10 +22,11 @@ import android.widget.TextView
  * path, and any watched preference change rebuilds the open panel in place
  * (language, theme and text size changes redraw immediately).
  */
-class SettingsMenu(private val host: MainActivity) {
+class SettingsMenu(private val host: MainActivity, openWeather: Boolean) {
 
     private val prefs = host.prefs
-    private val path = mutableListOf(ROOT)
+    private val path = mutableListOf(if (openWeather) WEATHER else ROOT)
+    private var weatherDraft = WeatherArtStyle.fromKey(prefs.getString("weather_art", null))
     private val scrolls = HashMap<String, Int>()
     private val backupSelection = linkedSetOf(
         BackupCodec.Section.APPEARANCE, BackupCodec.Section.LAUNCHER, BackupCodec.Section.TOOLS)
@@ -35,6 +36,8 @@ class SettingsMenu(private val host: MainActivity) {
 
     private companion object {
         const val ROOT = "root"
+        const val WEATHER = "weather"
+        const val WEATHER_STYLE = "weather_style"
 
         /** Keys whose change must redraw the panel; volatile caches are ignored. */
         val WATCHED = setOf(
@@ -71,6 +74,8 @@ class SettingsMenu(private val host: MainActivity) {
                 // Also runs on programmatic close (onDestroy → dismissAll):
                 // never re-open a parent here, just clean up.
                 prefs.unregisterOnSharedPreferenceChangeListener(prefListener)
+                root = null
+                scroller = null
                 host.onSettingsClosed()
             },
             onBackKey = { onBackKey() })
@@ -113,7 +118,8 @@ class SettingsMenu(private val host: MainActivity) {
         "language" -> L10n.text(R.string.menus_language)
         "home" -> L10n.text(R.string.menus_home)
         "appearance" -> L10n.text(R.string.menus_appearance)
-        "weather" -> L10n.text(R.string.menus_weather_location)
+        WEATHER -> L10n.text(R.string.menus_weather_location)
+        WEATHER_STYLE -> L10n.text(R.string.menus_ascii_weather)
         "lock" -> L10n.text(R.string.menus_lock_screen)
         "backup" -> L10n.text(R.string.menus_backup)
         "layouts" -> L10n.text(R.string.menus_layouts)
@@ -126,13 +132,23 @@ class SettingsMenu(private val host: MainActivity) {
         val target = scrolls[scrollKey()] ?: 0
         val r = root ?: return
         val ink = Inks.get(prefs.getString("theme", "phosphor"))
+        val level = path.last()
+        host.setWeatherPreviewVisible(level == WEATHER_STYLE)
         r.removeAllViews()
         r.setBackgroundColor(ink.bg)
         r.addView(TerminalOverlay.header(host, ink, title()) { headerBack() })
-        val col = LinearLayout(TerminalOverlay.safe(host)).apply { orientation = LinearLayout.VERTICAL }
-        buildLevel(path.last(), col, ink)
-        val sv = TerminalOverlay.scrollable(host, col)
-        r.addView(sv, LinearLayout.LayoutParams(-1, 0, 1f))
+        val sv = if (level == WEATHER_STYLE) {
+            WeatherStyleChooser.addTo(host, r, ink, weatherDraft, onSelect = { weatherDraft = it }) {
+                if (weatherDraft != WeatherArtStyle.fromKey(prefs.getString("weather_art", null))) {
+                    prefs.edit().putString("weather_art", weatherDraft.key).apply()
+                }
+                goUp()
+            }
+        } else {
+            val col = LinearLayout(TerminalOverlay.safe(host)).apply { orientation = LinearLayout.VERTICAL }
+            buildLevel(level, col, ink)
+            TerminalOverlay.scrollable(host, col).also { r.addView(it, LinearLayout.LayoutParams(-1, 0, 1f)) }
+        }
         scroller = sv
         sv.viewTreeObserver.addOnGlobalLayoutListener(object : ViewTreeObserver.OnGlobalLayoutListener {
             override fun onGlobalLayout() {
@@ -150,7 +166,7 @@ class SettingsMenu(private val host: MainActivity) {
                 row(col, ink, Row("language", L10n.text(R.string.menus_language), languageName(), true) { goTo("language") })
                 row(col, ink, Row("home", L10n.text(R.string.menus_home), navigates = true) { goTo("home") })
                 row(col, ink, Row("appearance", L10n.text(R.string.menus_appearance), navigates = true) { goTo("appearance") })
-                row(col, ink, Row("weather", L10n.text(R.string.menus_weather_location), navigates = true) { goTo("weather") })
+                row(col, ink, Row(WEATHER, L10n.text(R.string.menus_weather_location), navigates = true) { goTo(WEATHER) })
                 row(col, ink, Row("lock", L10n.text(R.string.menus_lock_screen), navigates = true) { goTo("lock") })
                 row(col, ink, Row("backup", L10n.text(R.string.menus_backup), navigates = true) { goTo("backup") })
                 row(col, ink, Row("system", L10n.text(R.string.menus_system), navigates = true) { goTo("system") })
@@ -200,7 +216,7 @@ class SettingsMenu(private val host: MainActivity) {
                 row(col, ink, Row("clock_font", L10n.text(R.string.menus_clock_font), L10n.valueName(prefs.getString("clockFont", "block")!!)) { chooseClockFont() })
                 row(col, ink, Row("art", L10n.text(R.string.menus_art), host.art.selected.displayName) { host.artSettings() })
             }
-            "weather" -> {
+            WEATHER -> {
                 row(col, ink, Row("units", L10n.text(R.string.menus_units), if (prefs.getString("units", "c") == "f") "°F" else "°C") { chooseUnits() })
                 row(col, ink, Row("city", L10n.text(R.string.menus_choose_city)) {
                     host.input(L10n.text(R.string.menus_weather_city), prefs.getString("weather_city", "") ?: "") { city ->
@@ -212,7 +228,10 @@ class SettingsMenu(private val host: MainActivity) {
                 })
                 row(col, ink, Row("refresh", L10n.text(R.string.menus_refresh)) { host.device.refreshWeather() })
                 val style = WeatherArtStyle.fromKey(prefs.getString("weather_art", null))
-                row(col, ink, Row("style", L10n.text(R.string.menus_ascii_weather), style.label) { chooseWeatherStyle(style) })
+                row(col, ink, Row("style", L10n.text(R.string.menus_ascii_weather), style.label, navigates = true) {
+                    weatherDraft = style
+                    goTo(WEATHER_STYLE)
+                })
                 row(col, ink, Row("clear", L10n.text(R.string.menus_clear_weather)) {
                     prefs.edit().remove("weather_city").remove("weather_cache")
                         .putBoolean("weather_enabled", false).apply()
@@ -456,13 +475,6 @@ class SettingsMenu(private val host: MainActivity) {
         host.choose(L10n.text(R.string.menus_page_animation),
             PageAnimation.entries.map { if (it == current) "● ${it.label}" else it.label }) {
             prefs.edit().putString("pageAnimation", PageAnimation.entries[it].key).apply()
-        }
-    }
-
-    private fun chooseWeatherStyle(current: WeatherArtStyle) {
-        host.choose(L10n.text(R.string.menus_ascii_weather),
-            WeatherArtStyle.entries.map { if (it == current) "● ${it.label}" else it.label }) {
-            prefs.edit().putString("weather_art", WeatherArtStyle.entries[it].key).apply()
         }
     }
 

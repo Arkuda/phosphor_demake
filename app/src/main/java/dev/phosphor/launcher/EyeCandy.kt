@@ -67,7 +67,7 @@ class EyeCandy {
                     shade > 0.72f -> u.ink.bright
                     shade > 0.45f -> u.ink.accent
                     shade > 0.2f -> u.ink.fg
-                    else -> u.ink.dim
+                    else -> u.ink.border
                 }
                 u.text(glyphs[idx].toString(), x + (j + 0.5f) * cw - cw * 0.42f, y + (i + 0.5f) * ch - ch * 0.32f, 34f, color)
             }
@@ -92,7 +92,7 @@ class EyeCandy {
                     idx >= 8 -> u.ink.bright
                     idx >= 6 -> u.ink.accent
                     idx >= 4 -> u.ink.fg
-                    else -> u.ink.dim
+                    else -> u.ink.border
                 }
                 val alpha = (60 + v * 195).toInt().coerceIn(0, 255)
                 u.text(glyphs[idx].toString(), x + (c + 0.5f) * cw - cw * 0.36f, y + (r + 0.5f) * ch - ch * 0.30f, 44f, TerminalUi.withAlpha(color, alpha))
@@ -171,8 +171,8 @@ class EyeCandy {
         val pipeW = gap * 0.42f
         for (i in 0 until cols) {
             val left = x + i * gap + (gap - pipeW) / 2
-            u.line(left, y, left, y + h, u.ink.dim, 1.4f)
-            u.line(left + pipeW, y, left + pipeW, y + h, u.ink.dim, 1.4f)
+            u.line(left, y, left, y + h, stroke=1.4f)
+            u.line(left + pipeW, y, left + pipeW, y + h, stroke=1.4f)
             val speed = 0.32f + (i % 7) * 0.14f
             val phase = i * 0.37f
             val progress = ((t * speed + phase) % 1f)
@@ -191,7 +191,7 @@ class EyeCandy {
             // faint static dots along the pipe
             for (k in 0 until 6) {
                 val sy = y + (k * h / 6f + t * 8f % (h / 6f)) % h
-                u.dot(inner + pipeW / 2f, sy, 1f, TerminalUi.withAlpha(u.ink.dim, 40))
+                u.dot(inner + pipeW / 2f, sy, 1f, TerminalUi.withAlpha(u.ink.border, 40))
             }
         }
     }

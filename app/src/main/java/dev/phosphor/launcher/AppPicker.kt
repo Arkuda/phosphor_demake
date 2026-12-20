@@ -100,7 +100,7 @@ internal class AppPicker(private val host: MainActivity) {
         root.addView(summary, LinearLayout.LayoutParams(-1, -2))
         val listArea = FrameLayout(ctx)
         val list = ListView(ctx).apply {
-            divider = ColorDrawable(ink.dim)
+            divider = ColorDrawable(ink.border)
             dividerHeight = dp(1)
             choiceMode = if (multiple) ListView.CHOICE_MODE_MULTIPLE else ListView.CHOICE_MODE_SINGLE
             selector = NativeDialogs.rowBackground(ink)
@@ -119,7 +119,7 @@ internal class AppPicker(private val host: MainActivity) {
         listArea.addView(empty, FrameLayout.LayoutParams(-1, -1))
         list.emptyView = empty
         root.addView(listArea, LinearLayout.LayoutParams(-1, 0, 1f))
-        root.addView(View(ctx).apply { setBackgroundColor(ink.dim) }, LinearLayout.LayoutParams(-1, dp(1)))
+        root.addView(View(ctx).apply { setBackgroundColor(ink.border) }, LinearLayout.LayoutParams(-1, dp(1)))
         val buttons = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.END or Gravity.CENTER_VERTICAL

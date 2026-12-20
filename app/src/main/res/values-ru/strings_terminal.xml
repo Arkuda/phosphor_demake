@@ -57,6 +57,9 @@
     <string name="term_weather_updated">обновлено %1$s</string>
     <string name="term_weather_refreshing">обновление…</string>
     <string name="term_weather_settings">настройки погоды</string>
+    <string name="term_weather_hourly">Почасовой прогноз</string>
+    <string name="term_weather_hourly_short">По часам</string>
+    <string name="term_weather_hourly_unavailable">Почасовой прогноз недоступен</string>
     <string name="term_refresh_weather">обновить погоду</string>
     <string name="term_refreshing_weather">обновление погоды</string>
     <string name="term_quick">быстро</string>

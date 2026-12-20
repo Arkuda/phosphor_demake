@@ -618,7 +618,7 @@ class DeviceRepository(context: Context, val onChange: () -> Unit) {
                 }
                 if (!started || epoch != generation || request != weatherRequest || Thread.currentThread().isInterrupted) return@submit
                 val json = try {
-                    getJson("https://api.open-meteo.com/v1/forecast?latitude=$latitude&longitude=$longitude&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,wind_speed_10m,wind_direction_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset&timezone=auto&forecast_days=3&wind_speed_unit=kmh", request)
+                    getJson("https://api.open-meteo.com/v1/forecast?latitude=$latitude&longitude=$longitude&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,wind_speed_10m,wind_direction_10m&hourly=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset&timezone=auto&forecast_days=3&wind_speed_unit=kmh", request)
                 } catch (error: IOException) {
                     if (!started || epoch != generation || request != weatherRequest || Thread.currentThread().isInterrupted) return@submit
                     publish(epoch) { if (request == weatherRequest && weatherSelectionMatches(city)) setWeatherStatus(R.string.platform_weather_loading_backup) }
@@ -697,7 +697,7 @@ class DeviceRepository(context: Context, val onChange: () -> Unit) {
             (0 until dailyTimes.length()).map { daily.getJSONArray("temperature_2m_max").getDouble(it) },
             (0 until dailyTimes.length()).map { daily.getJSONArray("temperature_2m_min").getDouble(it) },
             (0 until dailyTimes.length()).map { daily.getJSONArray("weather_code").getInt(it) }, solar("sunrise"), solar("sunset"), updated,
-            json.optString("phosphor_source", "Open-Meteo")
+            json.optString("phosphor_source", "Open-Meteo"), HourlyWeather.parse(json, offset)
         )
     }
 

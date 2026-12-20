@@ -39,19 +39,16 @@ object BackupCodec {
         val intRange: IntRange? = null,
     )
 
-    // Mirrors Inks.all names; kept literal because Inks parses colors via android.graphics.
-    private val inks = setOf(
-        "phosphor", "amber", "matrix", "ice", "crimson", "violet", "cyan",
-        "sakura", "toxic", "navy", "paper", "chalk", "riso", "forest")
+    private val inks = Inks.all.map { it.name }.toSet()
 
-    // Mirrors MainActivity.choosePage page types; literal for the same reason.
+    // Mirrors MainActivity.choosePage page types.
     val pageKinds = setOf(
         "dashboard", "weather", "inbox", "monitor", "zen", "art", "agenda", "media",
         "apps", "favorites", "today", "notes", "todo", "pomodoro", "calc", "world",
         "sky", "battery", "storage", "fetch", "donut", "fire", "life", "pipes",
         "countdown", "progress", "binary", "fortune")
 
-    // Mirrors MainActivity.editQuick action ids; literal for the same reason.
+    // Mirrors MainActivity.editQuick action ids.
     val quickActions = setOf(
         "torch", "wifi", "bluetooth", "sound", "do not disturb", "location",
         "battery saver", "settings", "internet", "alarm", "calendar", "camera",

@@ -112,7 +112,7 @@ internal class VoiceNoteDialog(private val host: LauncherHost) {
 
             // window frame
             shape.style = Paint.Style.STROKE
-            shape.color = ink.dim
+            shape.color = ink.border
             shape.strokeWidth = 1.2f
             canvas.drawRoundRect(2f, 2f, w - 2, h - 2, 8f, 8f, shape)
             shape.style = Paint.Style.FILL
@@ -194,7 +194,7 @@ internal class VoiceNoteDialog(private val host: LauncherHost) {
                 val isPressed = pressed == i
                 rect(canvas, bx, by, bw, 64f, if (isPressed) ink.accent else ink.faint)
                 shape.style = Paint.Style.STROKE
-                shape.color = ink.dim
+                shape.color = ink.border
                 shape.strokeWidth = 1f
                 canvas.drawRoundRect(bx, by, bx + bw, by + 64f, 6f, 6f, shape)
                 shape.style = Paint.Style.FILL
@@ -259,7 +259,7 @@ internal class VoiceNoteDialog(private val host: LauncherHost) {
 
         private fun textWidth(value: String, size: Float): Float { paint.textSize = size; return paint.measureText(value) }
 
-        private fun line(canvas: Canvas, x1: Float, y1: Float, x2: Float, y2: Float, color: Int = ink.dim) {
+        private fun line(canvas: Canvas, x1: Float, y1: Float, x2: Float, y2: Float, color: Int = ink.border) {
             shape.color = color
             shape.style = Paint.Style.STROKE
             shape.strokeWidth = 1f

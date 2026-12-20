@@ -43,10 +43,9 @@ object TerminalOverlay {
         entry.onBack()
     }
 
-    /** Back-button dispatch: lets the topmost overlay navigate or closes it. Returns false if none was open. */
-    fun dismissTop(): Boolean {
-        if (stack.isEmpty()) return false
-        val top = stack[stack.size - 1]
+    /** Dispatch Back to the topmost overlay in this activity, if any. */
+    internal fun dismissTop(activity: Activity): Boolean {
+        val top = stack.lastOrNull { it.activity === activity } ?: return false
         if (top.onBackKey?.invoke() == true) return true
         closeEntry(top)
         return true
@@ -108,7 +107,7 @@ object TerminalOverlay {
 
     /** Thin separator line drawn between list rows. */
     internal fun divider(activity: Activity, ink: Ink): View =
-        View(safe(activity)).apply { setBackgroundColor(ink.dim) }
+        View(safe(activity)).apply { setBackgroundColor(ink.border) }
 
     // ------------------------------------------------------------------ builders
 
@@ -140,7 +139,7 @@ object TerminalOverlay {
             textSize = 18f
             setPadding(0, pad, pad, pad / 2)
         }
-        val line = View(safe(activity)).apply { setBackgroundColor(ink.dim) }
+        val line = View(safe(activity)).apply { setBackgroundColor(ink.border) }
         return LinearLayout(safe(activity)).apply {
             orientation = LinearLayout.VERTICAL
             addView(LinearLayout(safe(activity)).apply {
@@ -152,7 +151,7 @@ object TerminalOverlay {
         }
     }
 
-    private fun button(activity: Activity, ink: Ink, label: String, onClick: () -> Unit): TextView =
+    internal fun button(activity: Activity, ink: Ink, label: String, onClick: () -> Unit): TextView =
         TextView(safe(activity)).apply {
             text = label
             typeface = Typeface.MONOSPACE
@@ -167,7 +166,7 @@ object TerminalOverlay {
             setOnClickListener { onClick() }
         }
 
-    private fun buttonRow(activity: Activity): LinearLayout =
+    internal fun buttonRow(activity: Activity): LinearLayout =
         LinearLayout(safe(activity)).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.END

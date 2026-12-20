@@ -4,6 +4,7 @@ import android.view.MotionEvent
 import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.math.abs
+import kotlin.math.max
 import kotlin.math.roundToInt
 
 /** Why a proposed cell cannot be committed right now. */
@@ -275,8 +276,9 @@ class DashboardEditor(private val view: TerminalView) {
 
     private val scale: Float get() = view.width / 540f
     private val logicalHeight: Float get() = if (scale <= 0f) 1000f else view.height / scale
-    private val fieldY: Float get() = 40f
-    private val fieldH: Float get() = logicalHeight - 80f
+    private val barHeight: Float get() = max(34f, 17f * lastFont + 12f)
+    private val fieldY: Float get() = barHeight + 6f
+    private val fieldH: Float get() = logicalHeight - fieldY * 2f
     private val cellW: Float get() = (540f - 32f - GAP * (DashboardGrid.COLS - 1)) / DashboardGrid.COLS
     private val cellH: Float get() = (fieldH - GAP * (DashboardGrid.ROWS - 1)) / DashboardGrid.ROWS
 
@@ -305,11 +307,11 @@ class DashboardEditor(private val view: TerminalView) {
         u.rect(8f, fieldY - 6f, 524f, fieldH + 12f, TerminalUi.withAlpha(ink.faint, 90))
         for (c in 0..DashboardGrid.COLS) {
             val x = 16f + c * (cellW + GAP) - GAP / 2f
-            u.line(x, fieldY - 6f, x, fieldY + fieldH + 6f, TerminalUi.withAlpha(ink.dim, 26), 0.6f)
+            u.line(x, fieldY - 6f, x, fieldY + fieldH + 6f, TerminalUi.withAlpha(ink.border, 26), 0.6f)
         }
         for (r in 0..DashboardGrid.ROWS) {
             val y = fieldY + r * (cellH + GAP) - GAP / 2f
-            u.line(8f, y, 532f, y, TerminalUi.withAlpha(ink.dim, 26), 0.6f)
+            u.line(8f, y, 532f, y, TerminalUi.withAlpha(ink.border, 26), 0.6f)
         }
         u.recordHits = false
         d.blocks.forEachIndexed { i, b ->
@@ -347,38 +349,42 @@ class DashboardEditor(private val view: TerminalView) {
         }
         // Top bar: cancel / title / stock / save (or add page while previewing).
         // Widths follow measured labels so long RU strings never ellipsize.
-        u.rect(0f, 0f, 540f, 34f, TerminalUi.withAlpha(ink.faint, 220))
+        val bh = barHeight
+        val buttonH = bh - 4f
+        u.rect(0f, 0f, 540f, bh, TerminalUi.withAlpha(ink.faint, 220))
         if (missingPage) {
             val cancelL = L10n.text(R.string.term_editor_cancel)
             val addL = L10n.text(R.string.term_editor_missing_add)
-            val cw = u.textWidth(cancelL, 16f) + 6f
-            val aw = u.textWidth(addL, 16f) + 6f
-            u.text(L10n.text(R.string.term_editor_missing_title), 10f, 8f, 17f, ink.warn, 536f - cw - aw - 12f)
-            barBtn(u, addL, 536f - cw - 4f - aw, 2f, aw, 30f, 16f) { host.editorAddPage() }
-            barBtn(u, cancelL, 536f - cw, 2f, cw, 30f, 16f) { close() }
+            val size = fitBarSize(16f, u.textWidth(cancelL, 16f) + u.textWidth(addL, 16f), 516f)
+            val cw = u.textWidth(cancelL, size) + 6f
+            val aw = u.textWidth(addL, size) + 6f
+            u.text(L10n.text(R.string.term_editor_missing_title), 10f, (bh - 17f * lastFont) / 2f, 17f, ink.warn, 536f - cw - aw - 14f)
+            barBtn(u, addL, 536f - cw - 4f - aw, 2f, aw, buttonH, size) { host.editorAddPage() }
+            barBtn(u, cancelL, 536f - cw, 2f, cw, buttonH, size) { close() }
             u.text(L10n.text(R.string.term_editor_missing_body), 16f, fieldY + fieldH - 24f, 16f, ink.warn, 508f)
         } else {
             val cancelL = L10n.text(R.string.term_editor_cancel)
             val stockL = L10n.text(R.string.term_editor_standard)
             val saveL = L10n.text(R.string.term_editor_save)
-            val cw = u.textWidth(cancelL, 16f) + 6f
-            val sw = u.textWidth(saveL, 16f) + 6f
-            val kw = u.textWidth(stockL, 16f) + 6f
+            val size = fitBarSize(16f, u.textWidth(cancelL, 16f) + u.textWidth(saveL, 16f) + u.textWidth(stockL, 16f), 506f)
+            val cw = u.textWidth(cancelL, size) + 6f
+            val sw = u.textWidth(saveL, size) + 6f
+            val kw = u.textWidth(stockL, size) + 6f
             val cancelEnd = 4f + cw
             val saveStart = 536f - sw
             val stockStart = saveStart - 4f - kw
-            barBtn(u, cancelL, 4f, 2f, cw, 30f, 16f) { requestClose() }
+            barBtn(u, cancelL, 4f, 2f, cw, buttonH, size) { requestClose() }
             val gap = stockStart - 8f - cancelEnd
             val titleL = L10n.text(R.string.term_editor_title)
             if (u.textWidth(titleL, 18f) <= gap) {
-                u.text(titleL, cancelEnd + 8f + (gap - u.textWidth(titleL, 18f)) / 2f, 8f, 18f, ink.fg, gap)
+                u.text(titleL, cancelEnd + 8f + (gap - u.textWidth(titleL, 18f)) / 2f, (bh - 18f * lastFont) / 2f, 18f, ink.fg, gap)
             }
-            barBtn(u, stockL, stockStart, 2f, kw, 30f, 16f) { restoreStandard() }
-            barBtn(u, saveL, saveStart, 2f, sw, 30f, 16f) { save() }
+            barBtn(u, stockL, stockStart, 2f, kw, buttonH, size) { restoreStandard() }
+            barBtn(u, saveL, saveStart, 2f, sw, buttonH, size) { save() }
         }
         // Bottom bar: add / undo / redo, then the selected block's actions.
-        val by = logicalHeight - 34f
-        u.rect(0f, by, 540f, 34f, TerminalUi.withAlpha(ink.faint, 220))
+        val by = logicalHeight - bh
+        u.rect(0f, by, 540f, bh, TerminalUi.withAlpha(ink.faint, 220))
         val baseL = listOf(
             L10n.text(R.string.term_editor_add),
             L10n.text(R.string.term_editor_undo),
@@ -389,30 +395,35 @@ class DashboardEditor(private val view: TerminalView) {
             { if (d.undo()) afterEdit() },
             { if (d.redo()) afterEdit() },
         )
+        val haveSelection = selected in d.blocks.indices
+        val more = if (haveSelection) L10n.text(R.string.term_editor_more) else ""
+        val moreW = if (haveSelection) max(84f, u.textWidth(more, 16f) + 8f) else 0f
+        val baseWidth = baseL.sumOf { u.textWidth(it, 16f).toDouble() }.toFloat()
+        val baseSize = fitBarSize(16f, baseWidth, 532f - moreW - 34f)
         var bx = 4f
         baseL.forEachIndexed { i, l ->
-            val w = u.textWidth(l, 16f) + 6f
-            barBtn(u, l, bx, by + 2f, w, 30f, 16f, baseC[i])
+            val w = u.textWidth(l, baseSize) + 6f
+            barBtn(u, l, bx, by + 2f, w, buttonH, baseSize, baseC[i])
             bx += w + 2f
         }
         val actionsX = bx + 10f
-        if (selected in d.blocks.indices) {
+        if (haveSelection) {
             // Widths follow the measured label so EN and RU both fit without ellipsis.
             val labels = listOf(
                 L10n.text(R.string.term_editor_params),
                 L10n.text(R.string.term_editor_duplicate),
                 L10n.text(R.string.term_editor_delete),
-                L10n.text(R.string.term_editor_more),
+                more,
             )
             val clicks = listOf<() -> Unit>({ params() }, { duplicate() }, { deleteSelected() }, { blockMenu() })
             val widths = labels.map { u.textWidth(it, 12f) + 4f }
             val total = widths.sum() + 2f * (widths.size - 1)
             if (compact || actionsX + total > 536f) {
-                barBtn(u, L10n.text(R.string.term_editor_more), 452f, by + 2f, 84f, 30f) { blockMenu() }
+                barBtn(u, more, 536f - moreW, by + 2f, moreW, buttonH) { blockMenu() }
             } else {
                 var ax = actionsX
                 for (i in labels.indices) {
-                    barBtn(u, labels[i], ax, by + 2f, widths[i], 30f, 12f, clicks[i])
+                    barBtn(u, labels[i], ax, by + 2f, widths[i], buttonH, 12f, clicks[i])
                     ax += widths[i] + 2f
                 }
             }
@@ -420,12 +431,15 @@ class DashboardEditor(private val view: TerminalView) {
         lastTargets = u.targets
     }
 
+    private fun fitBarSize(size: Float, measured: Float, available: Float): Float =
+        if (measured <= available) size else size * available / measured
+
     private fun barBtn(
         u: TerminalUi, label: String, x: Float, y: Float, w: Float, h: Float,
         size: Float = 16f, click: () -> Unit,
     ) {
         u.hit(label, x, y, w, h, click = click)
-        u.text(label, x + (w - u.textWidth(label, size)) / 2f, y + (h - size) / 2f, size, u.ink.fg, w)
+        u.text(label, x + (w - u.textWidth(label, size)) / 2f, y + (h - size * lastFont) / 2f, size, u.ink.fg, w)
     }
 
     private fun reasonLabel(u: TerminalUi, reason: String?): String? = when (reason) {

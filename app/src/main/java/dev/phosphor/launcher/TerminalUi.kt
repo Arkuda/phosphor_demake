@@ -1,30 +1,48 @@
 package dev.phosphor.launcher
 
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
 import kotlin.math.*
 
-data class Ink(val name: String, val bg: Int, val faint: Int, val dim: Int, val fg: Int, val accent: Int, val bright: Int, val warn: Int, val print: Boolean = false)
+/** Use [dim] for secondary text and [border] for subdued lines and decoration. */
+data class Ink(
+    val name: String,
+    val bg: Int,
+    val faint: Int,
+    val border: Int,
+    val dim: Int,
+    val fg: Int,
+    val accent: Int,
+    val bright: Int,
+    val warn: Int,
+    val print: Boolean = false
+)
+
 object Inks {
-    private fun ink(n: String, vararg c: String, print: Boolean = false) = Ink(n, Color.parseColor(c[0]),Color.parseColor(c[1]),Color.parseColor(c[2]),Color.parseColor(c[3]),Color.parseColor(c[4]),Color.parseColor(c[5]),Color.parseColor(c[6]),print)
+    private fun opaque(rgb: Int) = rgb or (0xff shl 24)
+
+    private fun ink(name: String, bg: Int, faint: Int, border: Int, dim: Int, fg: Int,
+                    accent: Int, bright: Int, warn: Int, print: Boolean = false) =
+        Ink(name, opaque(bg), opaque(faint), opaque(border), opaque(dim),
+            opaque(fg), opaque(accent), opaque(bright), opaque(warn), print)
+
     val all = listOf(
-        ink("phosphor","#000000","#0a1a3a","#3a5f9e","#9dbeff","#0068ff","#e8f1ff","#ff5a4e"),
-        ink("amber","#000000","#2a1800","#8a5a10","#ffc266","#ff9900","#fff0d6","#ff4040"),
-        ink("matrix","#000000","#052a10","#1e7a3a","#7cffa0","#00e05a","#e0ffe8","#ff5050"),
-        ink("ice","#000000","#16191e","#5e6672","#c9d1dc","#ffffff","#ffffff","#ff5a4e"),
-        ink("crimson","#000000","#2a060a","#8a2030","#ff8f9c","#ff2a44","#ffe4e8","#ffb000"),
-        ink("violet","#000000","#170a2e","#5a3d9a","#c7b2ff","#8b5cff","#f1ebff","#ff5a7a"),
-        ink("cyan","#000000","#032226","#1d6e78","#8cf3ff","#00d8f0","#e6fdff","#ff6a4e"),
-        ink("sakura","#000000","#2a0c1e","#8e3c6a","#ffb3d9","#ff5cb0","#ffeef7","#ffb000"),
-        ink("toxic","#000000","#162600","#587a10","#d8ff7a","#b6ff00","#f6ffe0","#ff4d4d"),
-        ink("navy","#0b1628","#1b2b47","#6f6553","#dcc09a","#c8955c","#f7ead5","#e8644a"),
-        ink("paper","#f3eee2","#e0d8c6","#968b74","#2f2a20","#0068ff","#120f09","#d5381f",print=true),
-        ink("chalk","#f6f7f9","#e1e5eb","#8a93a3","#2a303b","#ff5a1f","#0a0d12","#d92d3a",print=true),
-        ink("riso","#f5f0e8","#e6ddd8","#8c86a0","#22294a","#ff4f86","#0e1433","#e8590c",print=true),
-        ink("forest","#f2ecda","#ddd6be","#87907a","#24402f","#2e6b4a","#10241a","#b8452a",print=true)
+        ink("phosphor", 0x000000, 0x0a1a3a, 0x3a5f9e, 0x6386c6, 0x9dbeff, 0x0068ff, 0xe8f1ff, 0xff5a4e),
+        ink("amber",    0x000000, 0x2a1800, 0x8a5a10, 0xb07c2c, 0xffc266, 0xff9900, 0xfff0d6, 0xff4040),
+        ink("matrix",   0x000000, 0x052a10, 0x1e7a3a, 0x389f56, 0x7cffa0, 0x00e05a, 0xe0ffe8, 0xff5050),
+        ink("ice",      0x000000, 0x16191e, 0x5e6672, 0x7c8490, 0xc9d1dc, 0xffffff, 0xffffff, 0xff5a4e),
+        ink("crimson",  0x000000, 0x2a060a, 0x8a2030, 0xca5c6b, 0xff8f9c, 0xff2a44, 0xffe4e8, 0xffb000),
+        ink("violet",   0x000000, 0x170a2e, 0x5a3d9a, 0x8a70c6, 0xc7b2ff, 0x8b5cff, 0xf1ebff, 0xff5a7a),
+        ink("cyan",     0x000000, 0x032226, 0x1d6e78, 0x3d949e, 0x8cf3ff, 0x00d8f0, 0xe6fdff, 0xff6a4e),
+        ink("sakura",   0x000000, 0x2a0c1e, 0x8e3c6a, 0xb86893, 0xffb3d9, 0xff5cb0, 0xffeef7, 0xffb000),
+        ink("toxic",    0x000000, 0x162600, 0x587a10, 0x739626, 0xd8ff7a, 0xb6ff00, 0xf6ffe0, 0xff4d4d),
+        ink("navy",     0x0b1628, 0x1b2b47, 0x6f6553, 0xa49276, 0xdcc09a, 0xc8955c, 0xf7ead5, 0xe8644a),
+        ink("paper",    0xf3eee2, 0xe0d8c6, 0x968b74, 0x645c4b, 0x2f2a20, 0x0068ff, 0x120f09, 0xd5381f, print = true),
+        ink("chalk",    0xf6f7f9, 0xe1e5eb, 0x8a93a3, 0x5d6472, 0x2a303b, 0xff5a1f, 0x0a0d12, 0xd92d3a, print = true),
+        ink("riso",     0xf5f0e8, 0xe6ddd8, 0x8c86a0, 0x5f5e7b, 0x22294a, 0xff4f86, 0x0e1433, 0xe8590c, print = true),
+        ink("forest",   0xf2ecda, 0xddd6be, 0x87907a, 0x4c604d, 0x24402f, 0x2e6b4a, 0x10241a, 0xb8452a, print = true)
     )
     fun get(name: String?) = all.firstOrNull { it.name == name } ?: all[0]
 }
@@ -32,37 +50,86 @@ data class TouchTarget(val rect: RectF, val label: String, val click: () -> Unit
 
 class TerminalUi(val canvas: Canvas, val ink: Ink, val width: Float, val height: Float, val time: Float, val fontScale: Float = 1f, val frames: Boolean = true, val lines: String = "full") {
     val targets = ArrayList<TouchTarget>()
+    internal val accessText = ArrayList<TerminalText>()
     val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.MONOSPACE }
     private val shape = Paint(Paint.ANTI_ALIAS_FLAG)
     fun text(value: String, x: Float, y: Float, size: Float = 20f, color: Int = ink.fg, maxWidth: Float = Float.MAX_VALUE) {
         paint.textSize = size * fontScale
+        val label = if (maxWidth == Float.MAX_VALUE) value else fitLabel(value, maxWidth)
+        if (label.isNotEmpty()) drawLabel(label, x, y + paint.textSize * .8f, color)
+    }
+
+    private fun drawLabel(value: String, x: Float, baseline: Float, color: Int) {
         paint.color = color
         paint.clearShadowLayer()
-        val count = paint.breakText(value, true, maxWidth, null)
-        val v = if (count < value.length && count > 1) value.substring(0, count - 1) + "…" else value.take(count)
-        canvas.drawText(v, x, y + paint.textSize * .8f, paint)
+        canvas.drawText(value, x, baseline, paint)
+    }
+
+    private fun fitLabel(value: String, maxWidth: Float): String {
+        if (maxWidth <= 0f) return ""
+        if (paint.breakText(value, true, maxWidth, null) == value.length) return value
+        val ellipsis = "…"
+        val remaining = maxWidth - paint.measureText(ellipsis)
+        if (remaining < 0f) return ""
+        val end = paint.breakText(value, true, remaining, null)
+        return value.substring(0, end) + ellipsis
     }
     fun textWidth(value: String, size: Float = 20f): Float { paint.textSize = size * fontScale; return paint.measureText(value) }
     fun rect(x: Float, y: Float, w: Float, h: Float, color: Int) { shape.color=color; shape.style=Paint.Style.FILL; canvas.drawRect(x,y,x+w,y+h,shape) }
-    fun line(x1: Float,y1: Float,x2: Float,y2: Float,color: Int=ink.dim,stroke:Float=1f) { shape.color=color;shape.style=Paint.Style.STROKE;shape.strokeWidth=stroke;canvas.drawLine(x1,y1,x2,y2,shape);shape.style=Paint.Style.FILL }
+    fun line(x1: Float,y1: Float,x2: Float,y2: Float,color: Int=ink.border,stroke:Float=1f) { shape.color=color;shape.style=Paint.Style.STROKE;shape.strokeWidth=stroke;canvas.drawLine(x1,y1,x2,y2,shape);shape.style=Paint.Style.FILL }
     fun dot(x: Float,y:Float,r:Float=1.2f,color:Int=ink.fg) { shape.color=color;shape.style=Paint.Style.FILL;canvas.drawCircle(x,y,r,shape) }
-    fun panel(title: String,x:Float,y:Float,w:Float,h:Float,right:String="") {
+    fun panel(title: String,x:Float,y:Float,w:Float,h:Float,right:String="",titleSize:Float=20f) {
         if(frames){
-            shape.style=Paint.Style.STROKE;shape.color=ink.dim;shape.strokeWidth=.9f
+            shape.style=Paint.Style.STROKE;shape.color=ink.border;shape.strokeWidth=.9f
             canvas.drawRoundRect(x,y+9,w+x,y+h,4f,4f,shape);shape.style=Paint.Style.FILL
         }
-        if(lines!="bare"){
-            val tw=textWidth(title,20f)
-            rect(x+18,y,tw+22,23f,ink.bg);text(title,x+28,y-1,20f,ink.accent)
+        if (lines == "bare") return
+        val leftEdge = x + 28f
+        val rightEdge = x + w - 20f
+        val available = rightEdge - leftEdge
+        if (available <= 0f) return
+
+        val showRight = right.isNotEmpty() && lines == "full"
+        val gap = 20f
+        val shared = available - gap
+        // Reserve room for a trailing caption without letting a long one crowd out the title.
+        val titleRoom = if (showRight && shared > 0f) shared - min(textWidth(right, 18f), shared / 2f)
+                        else available
+        val titleWidth = panelCaption(title, leftEdge, y, titleRoom, titleSize, trailing = false)
+        if (showRight) {
+            val rightRoom = available - titleWidth - if (titleWidth > 0f) gap else 0f
+            panelCaption(right, rightEdge, y, rightRoom, 18f, trailing = true)
         }
-        if(right.isNotEmpty()&&lines=="full"){ val rw=textWidth(right,18f);rect(x+w-rw-27,y,rw+17,23f,ink.bg);text(right,x+w-rw-20,y,18f,ink.dim) }
+    }
+
+    private fun panelCaption(value: String, edge: Float, y: Float, maxWidth: Float, size: Float, trailing: Boolean): Float {
+        paint.textSize = size * fontScale
+        val label = fitLabel(value, maxWidth)
+        if (label.isEmpty()) return 0f
+        val w = paint.measureText(label)
+        val x = if (trailing) edge - w else edge
+        val baselineOffset = paint.textSize * .8f - if (trailing) 0f else 1f
+        val leftPad = if (trailing) 7f else 10f
+        val rightPad = if (trailing) 10f else 12f
+        rect(x - leftPad, y, w + leftPad + rightPad, max(23f, baselineOffset + paint.descent() + 3f), ink.bg)
+        drawLabel(label, x, y + baselineOffset, if (trailing) ink.dim else ink.accent)
+        return w
     }
     /** The editor draws block bodies without their normal hits, so gestures and
      *  TalkBack cannot trigger block actions while a draft is being edited. */
     var recordHits=true
     fun hit(label:String,x:Float,y:Float,w:Float,h:Float,hold:(()->Unit)?=null,click:()->Unit) { if(recordHits)targets.add(TouchTarget(RectF(x,y,x+w,y+h),label,click,hold)) }
     fun button(label:String,x:Float,y:Float,w:Float,h:Float=40f,click:()->Unit) {
-        rect(x,y,w,h,ink.faint);text(label,x+(w-textWidth(label,19f))/2,y+(h-19)/2,19f,ink.fg);hit(label,x,y,w,h,click=click)
+        rect(x, y, w, h, ink.faint)
+        paint.textSize = 19f * fontScale
+        val padding = 6f
+        val visible = fitLabel(label, w - 2f * padding)
+        if (visible.isNotEmpty()) {
+            val start = x + max(padding, (w - paint.measureText(visible)) / 2f)
+            val baseline = y + h / 2f - (paint.ascent() + paint.descent()) / 2f
+            drawLabel(visible, start, baseline, ink.fg)
+        }
+        hit(label, x, y, w, h, click = click)
     }
     fun bar(x:Float,y:Float,w:Float,h:Float,value:Float,color:Int=ink.accent) {
         rect(x,y,w,h,ink.faint);rect(x,y,w*value.coerceIn(0f,1f),h,color)
@@ -84,7 +151,7 @@ class TerminalUi(val canvas: Canvas, val ink: Ink, val width: Float, val height:
         val ox=x+(w-units*cell-offset)/2
         val colonVisible=!blinkColon||(time*2).toLong()%2L==0L
         // Complete the hard shadow before any foreground blocks, including the colon.
-        if(shadow)clockGlyphs(value,ox+offset,y+offset,cell,if(ink.print)ink.dim else ink.accent,false,colonVisible,false,style)
+        if(shadow)clockGlyphs(value,ox+offset,y+offset,cell,if(ink.print)ink.border else ink.accent,false,colonVisible,false,style)
         clockGlyphs(value,ox,y,cell,color,glow,colonVisible,!shadow,style)
     }
     private fun clockGlyphs(value:String,x:Float,y:Float,cell:Float,color:Int,glow:Boolean,colonVisible:Boolean,printShadow:Boolean,style:String) {

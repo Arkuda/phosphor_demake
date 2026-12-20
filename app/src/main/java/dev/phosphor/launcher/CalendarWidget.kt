@@ -57,10 +57,10 @@ class CalendarWidget(private val host: MainActivity) {
             val actionX = x + w - actionW
             val headerY = y + (headerH - headerSize) / 2
             if (u.frames) {
-                u.line(x, y + 9f, x + w, y + 9f, u.ink.dim)
-                u.line(x, y + 9f, x, y + h, u.ink.dim)
-                u.line(x + w, y + 9f, x + w, y + h, u.ink.dim)
-                u.line(x, y + h, x + w, y + h, u.ink.dim)
+                u.line(x, y + 9f, x + w, y + 9f)
+                u.line(x, y + 9f, x, y + h)
+                u.line(x + w, y + 9f, x + w, y + h)
+                u.line(x, y + h, x + w, y + h)
             }
             u.rect(x + inset / 2, y, max(0f, w - inset), headerH, u.ink.bg)
             u.text(L10n.text(if (compact) R.string.tools_upcoming else R.string.tools_calendar_agenda), x + inset, headerY,
@@ -118,8 +118,10 @@ class CalendarWidget(private val host: MainActivity) {
         val gap = min(5f, h * .08f)
         val size = min(19f * scale, (h - gap) / 2)
         val top = y + max(0f, (h - size * 2 - gap) / 2)
-        u.text(message, x, top, size / scale, u.ink.dim, w)
-        u.text(action, x, top + size + gap, size / scale, u.ink.accent, w)
+        val base = size / scale
+        val labelSize = base * min(1f, w / max(u.textWidth(message, base), u.textWidth(action, base)))
+        u.text(message, x, top, labelSize, u.ink.dim, w)
+        u.text(action, x, top + size + gap, labelSize, u.ink.accent, w)
         u.hit(L10n.text(R.string.tools_allow_calendar), x, y, w, h, click = click)
     }
 

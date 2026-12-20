@@ -20,9 +20,11 @@ object Compositor {
     ): IntArray {
         val w = anim.canvasW * cellW
         val h = anim.canvasH * cellH
-        val dst = out?.takeIf { it.size == w * h } ?: IntArray(w * h)
-        dst.fill(background)
-        for (meta in metas) {
+        val pixelCount = w * h
+        val dst = out?.takeIf { it.size >= pixelCount } ?: IntArray(pixelCount)
+        dst.fill(background, toIndex = pixelCount)
+        for (i in metas.indices) {
+            val meta = metas[i]
             val cells = cellsOf(meta) ?: continue
             val opacity = meta.opacity
             if (opacity <= 0.0) continue

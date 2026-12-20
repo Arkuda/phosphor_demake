@@ -1,7 +1,7 @@
 <resources>
     <string name="menus_language_english">English</string>
     <string name="menus_language_russian">Русский</string>
-    <string name="menus_search_hint">&gt; find an app or search the web</string>
+    <string name="menus_search_hint">&gt; find an app</string>
     <string name="menus_no_handler">No app handles this action</string>
     <string name="menus_permission_required">Permission required in Android settings</string>
     <string name="menus_permission_optional">Permission is optional; this panel stays unavailable</string>
@@ -75,11 +75,9 @@
     <string name="menus_search_name">search by name</string>
     <string name="menus_all_art">all pieces · %1$d</string>
     <string name="menus_find_art">find ASCII art</string>
-    <string name="menus_weather_title">weather · Open-Meteo / wttr.in</string>
     <string name="menus_choose_city">choose city</string>
     <string name="menus_approximate_location">use approximate location</string>
     <string name="menus_refresh">refresh</string>
-    <string name="menus_weather_style">ASCII weather · %1$s</string>
     <string name="menus_clear_weather">disable / clear weather</string>
     <string name="menus_weather_city">weather city · Samara, RU</string>
     <string name="menus_ascii_weather">ASCII weather</string>

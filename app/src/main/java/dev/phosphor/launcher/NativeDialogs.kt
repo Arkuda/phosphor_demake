@@ -62,7 +62,7 @@ internal object NativeDialogs {
         }
         return StateListDrawable().apply {
             addState(intArrayOf(android.R.attr.state_pressed), frame(ink.accent))
-            addState(intArrayOf(), frame(ink.dim))
+            addState(intArrayOf(), frame(ink.border))
         }
     }
 
@@ -109,7 +109,7 @@ internal object NativeDialogs {
         dialog.window?.setBackgroundDrawable(ColorDrawable(ink.bg))
         dialog.window?.decorView?.let { body(it, ink) }
         dialog.listView?.apply {
-            divider = ColorDrawable(ink.dim)
+            divider = ColorDrawable(ink.border)
             dividerHeight = dp(context, 1)
             selector = rowBackground(ink)
             val source = adapter

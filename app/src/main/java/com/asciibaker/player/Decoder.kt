@@ -4,7 +4,7 @@ package com.asciibaker.player
  *  magic "ASL1", u32 w, u32 h, u32 frameCount, (frameCount+1) u64 offsets
  *  relative to payload start; KEY = w*h cells (u16 glyph LE + r,g,b,a);
  *  DELTA = u32 count + count * (u32 index + 6-byte cell), strictly
- *  increasing. frame() reuses one buffer; snapshot() copies it.
+ *  increasing. Each playback cursor reuses its own decode buffer.
  */
 class LayerStream(val data: ByteArray, width: Int, height: Int, frameCount: Int) {
     val width: Int = width
@@ -14,8 +14,7 @@ class LayerStream(val data: ByteArray, width: Int, height: Int, frameCount: Int)
     private val cellCount: Int = width * height
     private val payloadStart: Int
     private val offsets: LongArray
-    private val buffer = ByteArray(cellCount * CELL)
-    private var cachedIndex = -1
+    private val defaultCursor by lazy { Cursor() }
 
     init {
         require(data.size >= 16) { "stream too short" }
@@ -36,17 +35,32 @@ class LayerStream(val data: ByteArray, width: Int, height: Int, frameCount: Int)
     }
 
     fun frame(index: Int): ByteArray {
-        if (index < 0 || index >= frameCount) throw IndexError("frame $index outside 0..${frameCount - 1}")
-        if (cachedIndex >= 0 && index == cachedIndex + 1 && typeAt(index) == TYPE_DELTA) {
-            applyDelta(index)
+        defaultCursor.update(index)
+        return checkNotNull(defaultCursor.cells)
+    }
+
+    internal inner class Cursor {
+        private val buffer = ByteArray(cellCount * CELL)
+        private var cachedIndex = -1
+
+        val cells: ByteArray? get() = if (cachedIndex >= 0) buffer else null
+
+        fun update(index: Int): Boolean {
+            if (index < 0 || index >= frameCount) throw IndexError("frame $index outside 0..${frameCount - 1}")
+            val previous = cachedIndex
+            if (index == previous) return false
+            // A malformed frame must not leave the partially written buffer marked valid.
+            cachedIndex = -1
+            if (previous >= 0 && index == previous + 1 && typeAt(index) == TYPE_DELTA) {
+                applyDelta(index, buffer)
+            } else {
+                val k = nearestKey(index)
+                readKey(k, buffer)
+                for (i in k + 1..index) applyDelta(i, buffer)
+            }
             cachedIndex = index
-            return buffer
+            return true
         }
-        val k = nearestKey(index)
-        readKey(k)
-        for (i in k + 1..index) applyDelta(i)
-        cachedIndex = index
-        return buffer
     }
 
     fun snapshot(index: Int): ByteArray = frame(index).copyOf()
@@ -76,13 +90,13 @@ class LayerStream(val data: ByteArray, width: Int, height: Int, frameCount: Int)
         return keyPositions[found]
     }
 
-    private fun readKey(index: Int) {
+    private fun readKey(index: Int, buffer: ByteArray) {
         val start = payloadStart + offsets[index].toInt() + 1
         if (start + buffer.size > data.size) throw ValueError("KEY record truncated")
         System.arraycopy(data, start, buffer, 0, buffer.size)
     }
 
-    private fun applyDelta(index: Int) {
+    private fun applyDelta(index: Int, buffer: ByteArray) {
         val start = payloadStart + offsets[index].toInt() + 1
         if (start + 4 > data.size) throw ValueError("DELTA header truncated")
         val count = le32At(start)

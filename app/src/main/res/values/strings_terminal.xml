@@ -57,6 +57,9 @@
     <string name="term_weather_updated">updated %1$s</string>
     <string name="term_weather_refreshing">refreshing…</string>
     <string name="term_weather_settings">weather settings</string>
+    <string name="term_weather_hourly">Hourly forecast</string>
+    <string name="term_weather_hourly_short">Hourly</string>
+    <string name="term_weather_hourly_unavailable">Hourly forecast unavailable</string>
     <string name="term_refresh_weather">refresh weather</string>
     <string name="term_refreshing_weather">refreshing weather</string>
     <string name="term_quick">quick</string>

@@ -12,22 +12,14 @@ enum class WeatherArtStyle(val key: String, private val labelResource: Int) {
     FOREST_LAKE_TRUE_ASCII("forest_lake_true_ascii", R.string.art_style_forest_lake_true_ascii),
     REEF("reef", R.string.art_style_reef),
     WINTER_FOREST("winter_forest", R.string.art_style_winter_forest),
-    BAKED("baked", R.string.art_style_baked);
+    BAKED("baked", R.string.art_style_baked),
+    WINTER_STATION("winter_station", R.string.art_style_winter_station);
 
     val label: String get() = L10n.text(labelResource)
 
     companion object {
-        fun fromKey(key: String?): WeatherArtStyle = when (key) {
-            TERMINAL.key -> TERMINAL
-            POSTCARD.key -> POSTCARD
-            ORBITAL.key -> ORBITAL
-            FOREST_LAKE.key -> FOREST_LAKE
-            FOREST_LAKE_TRUE_ASCII.key -> FOREST_LAKE_TRUE_ASCII
-            REEF.key -> REEF
-            WINTER_FOREST.key -> WINTER_FOREST
-            BAKED.key -> BAKED
-            else -> LANDSCAPE
-        }
+        private val byKey = entries.associateBy { it.key }
+        fun fromKey(key: String?): WeatherArtStyle = byKey[key] ?: LANDSCAPE
     }
 }
 
@@ -141,8 +133,8 @@ object WeatherArtwork {
             WinterForestRenderer.draw(u, x, y, w, h)
             return
         }
-        if (style == WeatherArtStyle.BAKED) {
-            BakedWeatherRenderer.draw(u, x, y, w, h, weather)
+        if (style == WeatherArtStyle.BAKED || style == WeatherArtStyle.WINTER_STATION) {
+            BakedWeatherRenderer.draw(u, x, y, w, h, weather, style)
             return
         }
         val condition = condition(weather?.code)
@@ -195,23 +187,23 @@ object WeatherArtwork {
             }
             WeatherArtStyle.POSTCARD -> {
                 if (weather != null) glyph(u, if (night) smallMoon else smallSun, 2f, 1, cell, line, baseline, u.ink.bright)
-                if (night) glyph(u, stars, 11f, 0, cell, line, baseline, u.ink.dim)
+                if (night) glyph(u, stars, 11f, 0, cell, line, baseline, u.ink.border)
                 when (condition) {
                     Condition.CLEAR -> Unit
                     Condition.UNKNOWN -> glyph(u, question, 20f, 1, cell, line, baseline, u.ink.dim)
                     Condition.FOG -> glyph(u, mist, 1f, 4, cell, line, baseline, u.ink.fg)
                     else -> {
-                        if (condition == Condition.CLOUDY) glyph(u, smallCloud, 8f, 2, cell, line, baseline, u.ink.dim)
+                        if (condition == Condition.CLOUDY) glyph(u, smallCloud, 8f, 2, cell, line, baseline, u.ink.border)
                         glyph(u, smallCloud, 19f, 2, cell, line, baseline, u.ink.fg)
                         if (condition != Condition.CLOUDY && condition != Condition.PARTLY) {
                             glyph(u, precipitation(condition), 16f, 5, cell, line, baseline, if (condition == Condition.THUNDER) u.ink.warn else u.ink.accent)
                         }
                     }
                 }
-                glyph(u, hills, 0f, 8, cell, line, baseline, u.ink.dim)
+                glyph(u, hills, 0f, 8, cell, line, baseline, u.ink.border)
             }
             WeatherArtStyle.ORBITAL -> {
-                centered(u, dial, 23, 0, cell, line, baseline, u.ink.dim)
+                centered(u, dial, 23, 0, cell, line, baseline, u.ink.border)
                 val phase = if (weather == null) "---" else L10n.text(if (night) R.string.art_weather_night else R.string.art_weather_day)
                 text(u, phase, (23 - phase.length) / 2f, 2, cell, line, baseline, u.ink.accent)
                 val icon = when (condition) {
@@ -234,7 +226,7 @@ object WeatherArtwork {
                 text(u, caption, (23 - caption.length) / 2f, 10, cell, line, baseline, u.ink.fg)
             }
             WeatherArtStyle.LANDSCAPE, WeatherArtStyle.FOREST_LAKE, WeatherArtStyle.FOREST_LAKE_TRUE_ASCII,
-            WeatherArtStyle.REEF, WeatherArtStyle.WINTER_FOREST, WeatherArtStyle.BAKED -> Unit
+            WeatherArtStyle.REEF, WeatherArtStyle.WINTER_FOREST, WeatherArtStyle.BAKED, WeatherArtStyle.WINTER_STATION -> Unit
         }
         c.restoreToCount(save)
     }

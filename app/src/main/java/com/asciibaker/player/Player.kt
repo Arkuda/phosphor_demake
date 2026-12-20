@@ -25,30 +25,27 @@ class FakeClock(start: Long = 0L) : Clock {
 }
 
 fun layerFrameIndex(meta: LayerMeta, tSeconds: Double): Int {
-    if (tSeconds < 0) return 0
+    if (tSeconds < 0 || meta.frameCount == 1) return 0
     val fps = meta.fpsNum.toDouble() / meta.fpsDen.toDouble()
     val i = floor(tSeconds * fps).toLong()
     return if (meta.loop) ((i % meta.frameCount) + meta.frameCount).toInt() % meta.frameCount
     else minOf(i, (meta.frameCount - 1).toLong()).toInt()
 }
 
-/** Playback controller: per-layer deadlines derived from elapsed time, so
- *  overdue frames are skipped by seek/replay instead of accumulating a
- *  backlog; static layers keep one cached snapshot; composition swaps are
- *  atomic and cancel stale work via a generation token.
- *
- *  Decode happens inline here (caller decides the thread); the Android
- *  adapter drives [update] from its own worker and renders the published
- *  snapshots on the UI thread.
- */
+/** Inline playback controller; call [update] and consume its decoded cells
+ *  on the same thread. Overdue frames are skipped by seeking, and unchanged
+ *  layers keep their decoded cells. */
 class AsciiPlayer(val anim: AsciiAnim, val clock: Clock = SystemClock) {
     private var metas: List<LayerMeta> = emptyList()
     private var generation = 0
     private var playing = false
     private var pausedNanos = 0L
     private var segmentStartNanos = 0L
-    private val snapshots = HashMap<String, ByteArray>()
-    private val snapshotIndex = HashMap<String, Int>()
+    private var cursors: Map<String, LayerStream.Cursor> = emptyMap()
+
+    /** Changes when the decoded cells or active composition change. */
+    var frameVersion: Long = 0L
+        private set
 
     val composition: String? get() = currentComposition
     private var currentComposition: String? = null
@@ -56,8 +53,8 @@ class AsciiPlayer(val anim: AsciiAnim, val clock: Clock = SystemClock) {
     fun setComposition(id: String?) {
         generation++
         metas = anim.activeMeta(id)
-        snapshots.clear()
-        snapshotIndex.clear()
+        cursors = metas.associate { it.id to anim.layer(it.id).Cursor() }
+        frameVersion++
         currentComposition = id
         pausedNanos = 0L
         segmentStartNanos = clock.nowNanos()
@@ -89,27 +86,25 @@ class AsciiPlayer(val anim: AsciiAnim, val clock: Clock = SystemClock) {
 
     fun close() {
         playing = false
-        snapshots.clear()
-        snapshotIndex.clear()
+        cursors = emptyMap()
         metas = emptyList()
+        frameVersion++
     }
 
-    /** Refresh snapshots for the current time; returns the metas drawn.
-     *  Overdue layers are seeked straight to their current frame (no
-     *  backlog); unchanged indices reuse the cached snapshot. */
+    /** Sample the clock once, decode the corresponding layer frames, and
+     *  return the active layers in compositing order. */
     fun update(): List<LayerMeta> {
         val t = elapsedNanos() / 1_000_000_000.0
         val gen = generation
-        for (meta in metas) {
+        for (i in metas.indices) {
+            val meta = metas[i]
+            if (generation != gen) return emptyList() // stale composition
             val idx = layerFrameIndex(meta, t)
-            if (snapshotIndex[meta.id] != idx || !snapshots.containsKey(meta.id)) {
-                if (generation != gen) return emptyList() // stale composition
-                snapshots[meta.id] = anim.layer(meta.id).snapshot(idx)
-                snapshotIndex[meta.id] = idx
-            }
+            if (cursors.getValue(meta.id).update(idx)) frameVersion++
         }
         return metas
     }
 
-    fun cells(meta: LayerMeta): ByteArray? = snapshots[meta.id]
+    /** Borrowed cells, valid until the next update or composition change. */
+    fun cells(meta: LayerMeta): ByteArray? = cursors[meta.id]?.cells
 }

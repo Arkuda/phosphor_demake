@@ -22,6 +22,8 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.Toast
+import android.window.OnBackInvokedCallback
+import android.window.OnBackInvokedDispatcher
 import org.json.JSONArray
 
 class MainActivity : Activity(), LauncherHost {
@@ -44,6 +46,7 @@ class MainActivity : Activity(), LauncherHost {
     private var pageCache:List<String> = listOf("dashboard","weather","agenda","monitor","zen")
     private var voiceNote:VoiceNoteDialog?=null
     private var settingsMenu:SettingsMenu?=null
+    private var backCallback: OnBackInvokedCallback? = null
     private var pendingBackup: Pair<Set<BackupCodec.Section>, String>? = null
     private val prefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == "language") {
@@ -82,9 +85,8 @@ class MainActivity : Activity(), LauncherHost {
             setOnEditorActionListener { _, _, _ -> terminal.launchFirst(); true }
         }
         frame.addView(search, FrameLayout.LayoutParams(-1,52).apply { topMargin=46 })
-        frame.addOnLayoutChangeListener { _,_,_,r,_,_,_,_,_ ->
-            val scale=r/540f
-            search.layoutParams = (search.layoutParams as FrameLayout.LayoutParams).apply { topMargin=(48*scale).toInt();height=(54*scale).toInt();leftMargin=(16*scale).toInt();rightMargin=(16*scale).toInt() }
+        frame.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            terminal.layoutDrawerSearch(search)
         }
         art = AsciiArt(this, frame)
         pageTransition = PageTransition(this, frame)
@@ -96,6 +98,11 @@ class MainActivity : Activity(), LauncherHost {
         prefs.registerOnSharedPreferenceChangeListener(prefListener)
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         applyInk()
+        if (Build.VERSION.SDK_INT >= 33) {
+            val callback = OnBackInvokedCallback { handleBack() }
+            onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, callback)
+            backCallback = callback
+        }
     }
     private fun applyInk() {
         val ink=Inks.get(prefs.getString("theme","phosphor"))
@@ -111,12 +118,27 @@ class MainActivity : Activity(), LauncherHost {
     override fun onResume() { super.onResume();device.start();art.resume();terminal.running=true;redraw() }
     override fun onWindowFocusChanged(hasFocus:Boolean){super.onWindowFocusChanged(hasFocus);if(hasFocus&&::prefs.isInitialized)applyInk()}
     override fun onPause() { voiceNote?.dismiss();finishPageTransition(true);terminal.running=false;art.pause();device.stop();super.onPause() }
-    override fun onDestroy() { voiceNote?.dismiss();finishPageTransition();prefs.unregisterOnSharedPreferenceChangeListener(prefListener);art.close();terminal.close();TerminalOverlay.dismissAll(this);super.onDestroy() }
+    override fun onDestroy() {
+        if (Build.VERSION.SDK_INT >= 33) {
+            backCallback?.let { onBackInvokedDispatcher.unregisterOnBackInvokedCallback(it) }
+            backCallback = null
+        }
+        voiceNote?.dismiss()
+        finishPageTransition()
+        prefs.unregisterOnSharedPreferenceChangeListener(prefListener)
+        art.close()
+        terminal.close()
+        TerminalOverlay.dismissAll(this)
+        super.onDestroy()
+    }
     override fun onNewIntent(intent:Intent) { super.onNewIntent(intent);closeSettingsMenu();drawer(false);terminal.home() }
-    override fun onBackPressed() {
-        if(TerminalOverlay.dismissTop())return
-        if(this::terminal.isInitialized&&terminal.editor.active){terminal.editor.requestClose();return}
-        if(terminal.drawer)drawer(false) else terminal.home()
+    @Suppress("OVERRIDE_DEPRECATION")
+    override fun onBackPressed() = handleBack()
+    private fun handleBack() {
+        if (TerminalOverlay.dismissTop(this)) return
+        if (terminal.editor.active) terminal.editor.requestClose()
+        else if (terminal.drawer) drawer(false)
+        else terminal.home()
     }
     override fun redraw() { if(::terminal.isInitialized)terminal.postInvalidateOnAnimation() }
     fun openAgenda() { terminal.showPage("agenda") }
@@ -219,9 +241,10 @@ class MainActivity : Activity(), LauncherHost {
             3->open(Intent(Intent.ACTION_DELETE,Uri.parse("package:${app.component.packageName}")))
         }}
     }
-    fun settings() {
-        settingsMenu?.dismiss()
-        settingsMenu=SettingsMenu(this).also{it.show()}
+    fun settings() = showSettings(openWeather = false)
+    private fun showSettings(openWeather: Boolean) {
+        closeSettingsMenu()
+        settingsMenu = SettingsMenu(this, openWeather).also { it.show() }
     }
     fun enterBlockEditor() {
         closeSettingsMenu()
@@ -320,7 +343,14 @@ class MainActivity : Activity(), LauncherHost {
         }
     }
     internal fun closeSettingsMenu() { settingsMenu?.dismiss();settingsMenu=null }
-    internal fun onSettingsClosed() { settingsMenu=null }
+    internal fun onSettingsClosed() {
+        settingsMenu = null
+        setWeatherPreviewVisible(false)
+    }
+    internal fun setWeatherPreviewVisible(visible: Boolean) {
+        // The live page and the preview use the same scene caches at different sizes.
+        frame.visibility = if (visible) View.INVISIBLE else View.VISIBLE
+    }
     internal fun quickActionCount():Int = if(::terminal.isInitialized)terminal.quickNames().size else 0
     fun openFavorites() { terminal.showPage("favorites") }
     fun startBackupExport(sections: Set<BackupCodec.Section>) {
@@ -563,16 +593,7 @@ class MainActivity : Activity(), LauncherHost {
             }
         }
     }
-    fun weatherSettings() {
-        val style=WeatherArtStyle.fromKey(prefs.getString("weather_art",null))
-        choose(L10n.text(R.string.menus_weather_title),listOf(L10n.text(R.string.menus_choose_city),L10n.text(R.string.menus_approximate_location),L10n.text(R.string.menus_refresh),L10n.text(R.string.menus_weather_style,style.label),L10n.text(R.string.menus_clear_weather))){n->when(n){
-            0->input(L10n.text(R.string.menus_weather_city),prefs.getString("weather_city","")?:""){ city->if(city.isNotBlank())device.refreshWeather(city.trim()) }
-            1->permission(Manifest.permission.ACCESS_COARSE_LOCATION){device.refreshWeather("")}
-            2->device.refreshWeather()
-            3->choose(L10n.text(R.string.menus_ascii_weather),WeatherArtStyle.entries.map{if(it==style)"● ${it.label}" else it.label}){prefs.edit().putString("weather_art",WeatherArtStyle.entries[it].key).apply()}
-            4->{prefs.edit().remove("weather_city").remove("weather_cache").putBoolean("weather_enabled",false).apply();device.refreshWeather()}
-        }}
-    }
+    fun weatherSettings() = showSettings(openWeather = true)
     internal fun permissions() {
         choose(L10n.text(R.string.menus_optional_access),listOf(L10n.text(R.string.menus_notifications_media),L10n.text(R.string.menus_calendar_events),L10n.text(R.string.menus_weather_permission),L10n.text(R.string.menus_camera_torch),L10n.text(R.string.menus_bluetooth_state),L10n.text(R.string.menus_timer_notifications),L10n.text(R.string.menus_precise_alarm),L10n.actionName("do not disturb"))){n->when(n){
             0->open(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))

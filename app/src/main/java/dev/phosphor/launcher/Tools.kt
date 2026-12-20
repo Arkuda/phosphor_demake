@@ -209,7 +209,7 @@ class Tools(private val host: LauncherHost) {
         val seconds = (s.remaining + 999) / 1000
         val text = "%02d:%02d".format(Locale.ROOT, seconds / 60, seconds % 60)
         u.clock(text, cx - diameter * .40f, cy - diameter * .13f, diameter * .8f, diameter * .27f)
-        for (i in 0..3) u.dot(cx - 33 + i * 22, cy + radius + 24, 3f, if (i < s.round % 4) u.ink.accent else u.ink.dim)
+        for (i in 0..3) u.dot(cx - 33 + i * 22, cy + radius + 24, 3f, if (i < s.round % 4) u.ink.accent else u.ink.border)
         val config = L10n.text(R.string.tools_pomo_config, prefs.getInt("pomo_focus",25), prefs.getInt("pomo_short",5), prefs.getInt("pomo_long",15))
         label(u, config, x + 24, y + h - 133, w - 48, u.ink.fg, 16f)
         u.hit(t(R.string.tools_timer_durations), x + 18, y + h - 143, w - 36, 36f) { pomodoroOptions() }
