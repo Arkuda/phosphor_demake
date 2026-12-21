@@ -26,37 +26,56 @@ class PhosphorWallpaper:WallpaperService() {
         private val clock12Format=DateTimeFormatter.ofPattern("hh:mm")
         private var dateLocale=L10n.locale
         private var dateFormat=DateTimeFormatter.ofPattern("EEE dd MMM yyyy",dateLocale)
-        private val tick=object:Runnable{override fun run(){if(visible&&ready){draw();handler.postDelayed(this,if(!prefs.getBoolean("lockClock",true)&&getSystemService(PowerManager::class.java).isPowerSaveMode)1000L else 500L)}}}
+        private val tick = object : Runnable {
+            override fun run() {
+                if (!visible || !ready) return
+                val ink = wallpaperInk()
+                val saver = getSystemService(PowerManager::class.java).isPowerSaveMode
+                draw(ink, saver)
+                val delay = when {
+                    !saver && WinterAtmosphere.moves(ink, prefs) -> 100L
+                    saver && !prefs.getBoolean("lockClock", true) -> 1000L
+                    else -> 500L
+                }
+                handler.postDelayed(this, delay)
+            }
+        }
+        private fun requestFrame() {
+            handler.removeCallbacks(tick)
+            if (visible && ready) handler.post(tick)
+        }
+        private fun wallpaperInk(): Ink {
+            val choice = prefs.getString("lockTheme", "match")
+            return Inks.get(if (choice == "match") prefs.getString("theme", "phosphor") else choice)
+        }
         private val listener=SharedPreferences.OnSharedPreferenceChangeListener{_,key->
             if(key==null||key=="language")L10n.refresh()
-            if(visible&&ready)draw()
+            requestFrame()
             if(android.os.Build.VERSION.SDK_INT>=27&&(key=="theme"||key=="lockTheme"))notifyColorsChanged()
         }
         override fun onCreate(holder:SurfaceHolder){super.onCreate(holder);prefs.registerOnSharedPreferenceChangeListener(listener)}
-        override fun onVisibilityChanged(value:Boolean){visible=value;handler.removeCallbacks(tick);if(value){device.start();handler.post(tick)}else device.stop()}
-        override fun onSurfaceCreated(holder:SurfaceHolder){super.onSurfaceCreated(holder);ready=true;if(visible)handler.post(tick)}
-        override fun onSurfaceChanged(holder:SurfaceHolder,format:Int,width:Int,height:Int){super.onSurfaceChanged(holder,format,width,height);if(visible)draw()}
+        override fun onVisibilityChanged(value:Boolean){visible=value;if(value)device.start() else device.stop();requestFrame()}
+        override fun onSurfaceCreated(holder:SurfaceHolder){super.onSurfaceCreated(holder);ready=true;requestFrame()}
+        override fun onSurfaceChanged(holder:SurfaceHolder,format:Int,width:Int,height:Int){super.onSurfaceChanged(holder,format,width,height);requestFrame()}
         override fun onSurfaceDestroyed(holder:SurfaceHolder){ready=false;handler.removeCallbacks(tick);super.onSurfaceDestroyed(holder)}
         override fun onDestroy(){visible=false;device.stop();handler.removeCallbacksAndMessages(null);prefs.unregisterOnSharedPreferenceChangeListener(listener);super.onDestroy()}
         override fun onComputeColors():android.app.WallpaperColors? {
             if(android.os.Build.VERSION.SDK_INT<27)return null
-            val choice=prefs.getString("lockTheme","match")
-            val ink=Inks.get(if(choice=="match")prefs.getString("theme","phosphor") else choice)
+            val ink=wallpaperInk()
             val sample=android.graphics.Bitmap.createBitmap(8,8,android.graphics.Bitmap.Config.ARGB_8888)
             sample.eraseColor(ink.bg)
             val colors=android.app.WallpaperColors.fromBitmap(sample)
             sample.recycle()
             return colors
         }
-        private fun draw(){
+        private fun draw(ink: Ink, saver: Boolean){
             val holder=surfaceHolder
             if(!ready||!visible||!holder.surface.isValid)return
             val canvas=try{holder.lockCanvas()}catch(e:IllegalArgumentException){null}?:return
             try{
-                val choice=prefs.getString("lockTheme","match");val ink=Inks.get(if(choice=="match")prefs.getString("theme","phosphor") else choice)
                 canvas.drawColor(ink.bg);val scale=canvas.width/540f;canvas.scale(scale,scale);val h=canvas.height/scale
                 val u=TerminalUi(canvas,ink,540f,h,SystemClock.uptimeMillis()/1000f,frames=prefs.getBoolean("frames",true),lines=prefs.getString("lines","full") ?: "full")
-                if(WinterAtmosphere.active(ink)) WinterAtmosphere.draw(u,prefs,device.saver)
+                if(WinterAtmosphere.active(ink)) WinterAtmosphere.draw(u,prefs,saver)
                 // System clock and notifications own the top third; never pretend to replace them.
                 val now=LocalDateTime.now();val clockY=h*.44f
                 val lockStat=prefs.getString("lockStat","none")?:"none"

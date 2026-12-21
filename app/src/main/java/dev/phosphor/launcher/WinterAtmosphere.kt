@@ -8,6 +8,11 @@ import kotlin.math.sin
 internal object WinterAtmosphere {
     fun active(ink: Ink) = ink.name == "polar_night" || ink.name == "soviet_winter"
 
+    fun moves(ink: Ink, prefs: SharedPreferences): Boolean =
+        active(ink) && ValueAnimator.areAnimatorsEnabled() &&
+            (prefs.getInt("winterSnow", 2) > 0 ||
+                (ink.name == "polar_night" && prefs.getInt("winterLight", 2) > 0))
+
     fun draw(u: TerminalUi, prefs: SharedPreferences, saver: Boolean) {
         val polar = u.ink.name == "polar_night"
         val time = if (saver || !ValueAnimator.areAnimatorsEnabled()) 0f else u.time
