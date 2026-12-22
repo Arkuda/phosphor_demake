@@ -217,8 +217,12 @@ class SettingsMenu(private val host: MainActivity, openWeather: Boolean) {
                         })
                     }
                     effect("winterSnow", R.string.value_snow)
-                    effect("winterFrost", R.string.menus_frost)
-                    effect("winterLight", if (ink.name == "polar_night") R.string.menus_aurora else R.string.menus_lamps)
+                    effect("winterFrost", if (ink.name == "midnight_eve") R.string.menus_carpet else R.string.menus_frost)
+                    effect("winterLight", when (ink.name) {
+                        "polar_night" -> R.string.menus_aurora
+                        "soviet_winter" -> R.string.menus_lamps
+                        else -> R.string.menus_garland
+                    })
                 } else {
                     row(col, ink, Row("ambience", L10n.text(R.string.menus_ambience), L10n.valueName(prefs.getString("ambience", "rain")!!)) { chooseAmbience() })
                 }

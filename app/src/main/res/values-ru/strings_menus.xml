@@ -49,6 +49,10 @@
     <string name="menus_inks">цветовые темы</string>
     <string name="value_polar_night">Полярная ночь</string>
     <string name="value_soviet_winter">Советская зима</string>
+    <string name="value_fir_tree">Ёлочка</string>
+    <string name="value_midnight_eve">До полуночи</string>
+    <string name="menus_garland">гирлянда</string>
+    <string name="menus_carpet">ковровый узор</string>
     <string name="menus_frost">иней</string>
     <string name="menus_aurora">северное сияние</string>
     <string name="menus_lamps">огни станции</string>

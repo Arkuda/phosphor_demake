@@ -6,23 +6,35 @@ import dev.phosphor.launcher.TerminalUi.Companion.withAlpha
 import kotlin.math.sin
 
 internal object WinterAtmosphere {
-    fun active(ink: Ink) = ink.name == "polar_night" || ink.name == "soviet_winter"
+    fun active(ink: Ink) = when (ink.name) {
+        "polar_night", "soviet_winter", "fir_tree", "midnight_eve" -> true
+        else -> false
+    }
 
     fun moves(ink: Ink, prefs: SharedPreferences): Boolean =
         active(ink) && ValueAnimator.areAnimatorsEnabled() &&
             (prefs.getInt("winterSnow", 2) > 0 ||
-                (ink.name == "polar_night" && prefs.getInt("winterLight", 2) > 0))
+                (ink.name != "soviet_winter" && prefs.getInt("winterLight", 2) > 0))
 
     fun draw(u: TerminalUi, prefs: SharedPreferences, saver: Boolean) {
         val polar = u.ink.name == "polar_night"
         val time = if (saver || !ValueAnimator.areAnimatorsEnabled()) 0f else u.time
         val light = prefs.getInt("winterLight", 2)
-        if (light > 0) {
-            if (polar) aurora(u, time, light) else lamps(u, light)
-        }
         val frost = prefs.getInt("winterFrost", 2)
-        if (frost > 0) crystals(u, frost)
         val snow = prefs.getInt("winterSnow", 2)
+        if (u.ink.name == "midnight_eve") {
+            room(u, time, light, frost, snow)
+            return
+        }
+        when (u.ink.name) {
+            "fir_tree" -> {
+                tree(u, u.width - 64, u.height * .12f, time, light)
+                if (light > 0) garland(u, time, light)
+            }
+            "polar_night" -> if (light > 0) aurora(u, time, light)
+            else -> if (light > 0) lamps(u, light)
+        }
+        if (frost > 0) crystals(u, frost)
         val count = snow * (if (polar) 35 else 52) / (if (saver) 2 else 1)
         for (i in 0 until count) {
             val depth = i % 3
@@ -32,6 +44,84 @@ internal object WinterAtmosphere {
             val color = withAlpha(u.ink.fg, 46 + depth * 22)
             if (depth == 0) u.dot(x, y, .9f, color)
             else u.text(if (depth == 2) "*" else "+", x, y, (6f + depth * 3) / u.fontScale, color)
+        }
+    }
+
+    private val bulbs = intArrayOf(0xfffc5046.toInt(), 0xffffce58.toInt(), 0xff62e8bd.toInt(),
+        0xffffa239.toInt(), 0xff93baff.toInt())
+
+    private fun bulb(u: TerminalUi, x: Float, y: Float, i: Int, time: Float, level: Int) {
+        val color = bulbs[i % bulbs.size]
+        val power = (level * (46 + 18 * sin(time * 1.7f + i * 2.4f))).toInt()
+        u.dot(x, y, 10f, withAlpha(color, power / 8))
+        u.dot(x, y, 5f, withAlpha(color, power / 4))
+        u.rect(x - 1.5f, y - 2, 3f, 4f, withAlpha(color, power))
+        u.dot(x, y, 1f, withAlpha(u.ink.bright, power))
+    }
+
+    private fun garland(u: TerminalUi, time: Float, level: Int) {
+        var last = 33f
+        for (i in 0..30) {
+            val x = u.width * i / 30
+            val t = (i % 10) / 10f
+            val y = 33 + 100 * t * (1 - t)
+            if (i > 0) u.line(x - u.width / 30, last, x, y, withAlpha(u.ink.dim, level * 24))
+            bulb(u, x, y + 3, i, time, level)
+            last = y
+        }
+    }
+
+    private fun tree(u: TerminalUi, x: Float, top: Float, time: Float, light: Int) {
+        val green = 0xff339363.toInt()
+        u.rect(x - 4, top + 161, 8f, 20f, withAlpha(u.ink.dim, 54))
+        for (tier in 0..4) {
+            val y = top + tier * 29
+            val radius = 23 + tier * 11f
+            for (row in 0..11) {
+                val span = radius * (row + 1) / 12
+                u.rect(x - span, y + row * 4, span * 2, 4f, withAlpha(green, 24 + row * 3))
+            }
+            if (light > 0) for (j in 0..tier + 2) {
+                val t = 2f * j / (tier + 2) - 1
+                bulb(u, x + radius * .62f * t, y + 40 - 10 * t * t, tier * 7 + j, time, light)
+            }
+        }
+        u.dot(x, top, 19f, withAlpha(bulbs[0], light * 12))
+        u.text("★", x - 11, top - 12, 24f / u.fontScale, withAlpha(bulbs[0], 95 + light * 40))
+    }
+
+    private fun room(u: TerminalUi, time: Float, light: Int, weave: Int, snow: Int) {
+        val y = u.height * .11f
+        val x = u.width - 168
+        val frame = withAlpha(u.ink.dim, 60)
+        u.rect(x, y, 128f, 160f, withAlpha(0xff81b5da.toInt(), 39))
+        for (i in 0 until snow * 12) {
+            u.dot(x + 4 + (i * 43.7f + 3 * sin(time + i)).mod(120f),
+                y + 3 + (i * 71f + time * (8 + i % 9)).mod(154f), 1.2f, withAlpha(u.ink.bright, 90))
+        }
+        for (i in 0..2) u.rect(x + i * 64 - 2, y, 4f, 160f, frame)
+        u.rect(x, y + 46, 128f, 4f, frame)
+        u.rect(x - 9, y + 160, 146f, 6f, frame)
+        for (i in 0..6) {
+            u.rect(x - 20 + i * 4, y - 7, 4f, 175f, withAlpha(0xffa53824.toInt(), 60 + i % 2 * 40))
+            u.rect(x + 120 + i * 4, y - 7, 4f, 175f, withAlpha(0xffa53824.toInt(), 60 + i % 2 * 40))
+        }
+        for (i in 1..8) u.dot(76f, y + 110, i * 16f, withAlpha(u.ink.accent, light * 3))
+        tree(u, 76f, y + 9, time, light)
+        if (weave == 0) return
+        val thread = withAlpha(u.ink.accent, weave * 35)
+        for (side in 0..1) {
+            val edge = if (side == 0) 9f else u.width - 9
+            u.rect(edge - 9, 30f, 18f, u.height - 30, withAlpha(0xffac2019.toInt(), weave * 28))
+            for (i in 0 until ((u.height - 30) / 28).toInt()) {
+                val cy = 44f + i * 28
+                for (j in -3..3) {
+                    val dx = (3 - kotlin.math.abs(j)) * 2f
+                    u.rect(edge - dx - 1, cy + j * 3, 2f, 3f, thread)
+                    if (dx > 0) u.rect(edge + dx - 1, cy + j * 3, 2f, 3f, thread)
+                }
+                u.dot(edge, cy + 1, 2f, thread)
+            }
         }
     }
 

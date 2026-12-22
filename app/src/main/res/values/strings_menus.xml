@@ -49,6 +49,10 @@
     <string name="menus_inks">color themes</string>
     <string name="value_polar_night">Polar Night</string>
     <string name="value_soviet_winter">Soviet Winter</string>
+    <string name="value_fir_tree">Christmas Fir</string>
+    <string name="value_midnight_eve">Before Midnight</string>
+    <string name="menus_garland">fairy lights</string>
+    <string name="menus_carpet">rug pattern</string>
     <string name="menus_frost">frost</string>
     <string name="menus_aurora">northern lights</string>
     <string name="menus_lamps">station lights</string>

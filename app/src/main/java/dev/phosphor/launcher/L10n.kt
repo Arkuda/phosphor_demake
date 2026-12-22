@@ -123,6 +123,8 @@ object L10n {
         "forest" -> text(R.string.value_forest)
         "polar_night" -> text(R.string.value_polar_night)
         "soviet_winter" -> text(R.string.value_soviet_winter)
+        "fir_tree" -> text(R.string.value_fir_tree)
+        "midnight_eve" -> text(R.string.value_midnight_eve)
         "ring", "sound" -> text(R.string.value_ring)
         "vibr", "vibrate" -> text(R.string.value_vibrate)
         "mute", "silent" -> text(R.string.value_mute)
