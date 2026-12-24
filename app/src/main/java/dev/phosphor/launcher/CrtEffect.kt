@@ -52,7 +52,15 @@ internal class CrtEffect {
             shader.setLocalMatrix(vignetteMatrix)
             vignette.shader = shader
         }
-        u.canvas.drawRect(0f, 0f, width, height, texture)
+        val weather = u.weatherRasterBounds
+        if (weather == null) {
+            u.canvas.drawRect(0f, 0f, width, height, texture)
+        } else {
+            val saved = u.canvas.save()
+            u.canvas.clipOutRect(weather)
+            u.canvas.drawRect(0f, 0f, width, height, texture)
+            u.canvas.restoreToCount(saved)
+        }
         // A slow, low-contrast refresh band; no full-screen flicker or abrupt flashes.
         val top = (u.time * 55f) % (height + SWEEP_HEIGHT) - SWEEP_HEIGHT
         sweepMatrix.setTranslate(0f, top)

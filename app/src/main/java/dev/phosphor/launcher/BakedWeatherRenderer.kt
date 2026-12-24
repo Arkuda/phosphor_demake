@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Typeface
 import com.asciibaker.player.AsciiAnim
@@ -24,7 +25,7 @@ object BakedWeatherRenderer {
     // Fixed composite resolution; independent of the target rect so the
     // frame cache is shared across views and sizes.
     private const val CELL_W = 4
-    private const val CELL_H = 8
+    private const val CELL_H = 6
 
     private val scenes = HashMap<String, Scene>()
     private val dst = RectF()
@@ -71,6 +72,8 @@ object BakedWeatherRenderer {
         val left = x + (w - dw) / 2f
         val top = y + (h - dh) / 2f
         dst.set(left, top, left + dw, top + dh)
+        u.weatherRasterBounds = RectF(maxOf(x, dst.left), maxOf(y, dst.top),
+            minOf(x + w, dst.right), minOf(y + h, dst.bottom))
         val save = u.canvas.save()
         u.canvas.clipRect(x, y, x + w, y + h)
         if (station) u.canvas.drawColor(Color.BLACK)
@@ -140,22 +143,34 @@ private object MonoRaster : GlyphRaster {
             paint.textSize = size.toFloat()
         }
         paint.textSize = size.toFloat()
-        val fm = paint.fontMetricsInt
         val bmp = Bitmap.createBitmap(cellW, cellH, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
-        val dx = maxOf(0, (cellW - paint.measureText(glyph)).toInt() / 2)
-        val dy = maxOf(0, (cellH - (fm.descent - fm.ascent)) / 2)
-        canvas.drawText(glyph, dx.toFloat(), (dy - fm.ascent).toFloat(), paint)
+        val dx = maxOf(0f, (cellW - paint.measureText(glyph)) / 2f)
+        // Keep the glyph's natural size unless its ink would exceed the row.
+        val bounds = Rect()
+        paint.getTextBounds(glyph, 0, glyph.length, bounds)
+        val glyphTop = bounds.top
+        val glyphBottom = bounds.bottom
+        val glyphHeight = bounds.height()
+        if (glyph != "#" && glyph != "%" && glyph != "@") {
+            paint.getTextBounds(fallbackGlyph, 0, fallbackGlyph.length, bounds)
+        }
+        val rasterHeight = maxOf(bounds.height(), glyphHeight)
+        val glyphBaseline = (-bounds.top).coerceIn(-glyphTop, rasterHeight - glyphBottom)
+        val scaleY = minOf(1f, cellH.toFloat() / rasterHeight)
+        canvas.translate(0f, (cellH - rasterHeight * scaleY) / 2f)
+        canvas.scale(1f, scaleY)
+        canvas.drawText(glyph, dx, glyphBaseline.toFloat(), paint)
         val pixels = IntArray(cellW * cellH)
         bmp.getPixels(pixels, 0, cellW, 0, 0, cellW, cellH)
         bmp.recycle()
-        var any = false
+        var coverage = 0
         for (i in pixels.indices) {
             val m = pixels[i] ushr 24
             pixels[i] = m
-            if (m != 0) any = true
+            coverage += m
         }
-        val result = if (!any && glyph != " ") null else pixels
+        val result = if (coverage == 0 && glyph != " ") null else pixels
         cache[glyph] = result
         return result
     }

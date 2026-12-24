@@ -55,6 +55,7 @@ data class TouchTarget(val rect: RectF, val label: String, val click: () -> Unit
 class TerminalUi(val canvas: Canvas, val ink: Ink, val width: Float, val height: Float, val time: Float, val fontScale: Float = 1f, val frames: Boolean = true, val lines: String = "full") {
     val targets = ArrayList<TouchTarget>()
     internal val accessText = ArrayList<TerminalText>()
+    internal var weatherRasterBounds: RectF? = null
     val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.MONOSPACE }
     private val shape = Paint(Paint.ANTI_ALIAS_FLAG)
     fun text(value: String, x: Float, y: Float, size: Float = 20f, color: Int = ink.fg, maxWidth: Float = Float.MAX_VALUE) {
