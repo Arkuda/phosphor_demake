@@ -41,14 +41,13 @@ object BackupCodec {
 
     private val inks = Inks.all.map { it.name }.toSet()
 
-    // Mirrors MainActivity.choosePage page types.
+    // Ordered IDs shared by the pickers, dock shortcuts and backup validation.
     val pageKinds = setOf(
         "dashboard", "weather", "inbox", "monitor", "zen", "art", "agenda", "media",
         "apps", "favorites", "today", "notes", "todo", "pomodoro", "calc", "world",
         "sky", "battery", "storage", "fetch", "donut", "fire", "life", "pipes",
-        "countdown", "progress", "binary", "fortune")
+        "countdown", "progress", "binary", "fortune", "cat", "aquarium", "satellites")
 
-    // Mirrors MainActivity.editQuick action ids.
     val quickActions = setOf(
         "torch", "wifi", "bluetooth", "sound", "do not disturb", "location",
         "battery saver", "settings", "internet", "alarm", "calendar", "camera",
@@ -105,6 +104,8 @@ object BackupCodec {
         Field("quick", Section.LAUNCHER, Type.TEXT_ARRAY, emptyList<String>()),
         Field("dock_apps", Section.LAUNCHER, Type.NULLABLE_ARRAY, List(5) { null }),
         Field("dock_names", Section.LAUNCHER, Type.OBJECT, JSONObject()),
+        Field("dock_swipes", Section.LAUNCHER, Type.OBJECT, JSONObject()),
+        Field("cat_companion", Section.LAUNCHER, Type.BOOL, false),
         Field("favorite_apps", Section.LAUNCHER, Type.TEXT_ARRAY, emptyList<String>()),
         Field("favorites_grid", Section.LAUNCHER, Type.BOOL, false),
         // Tools: world clocks, countdown target and Pomodoro settings, no running session.
@@ -127,6 +128,10 @@ object BackupCodec {
             DashboardLibrary.Library(DashboardLibrary.SUPPORTED_VERSION, null, emptyList()).toJson(),
         ),
     )
+
+    private fun validDockComponent(value: String) =
+        value.indexOf('/') in 1 until value.lastIndex && value.indexOf('/') == value.lastIndexOf('/') &&
+            value.none { it.isWhitespace() || it == ':' }
 
     fun field(key: String): Field? = fields.firstOrNull { it.key == key }
 
@@ -329,7 +334,19 @@ object BackupCodec {
         }
         Type.OBJECT -> {
             val o = raw as? JSONObject ?: return "type:${f.key}"
-            for (k in o.keys()) if (o.get(k) !is String) return "type:${f.key}"
+            for (k in o.keys()) {
+                val value = o.get(k) as? String ?: return "type:${f.key}"
+                if (f.key == "dock_swipes") {
+                    val id = value.substringAfter(':', "")
+                    val valid = when (value.substringBefore(':')) {
+                        "app" -> validDockComponent(id)
+                        "page" -> id in pageKinds
+                        "quick" -> id in quickActions
+                        else -> false
+                    }
+                    if (!validDockComponent(k) || !valid) return "value:dock_swipes"
+                }
+            }
             null
         }
         Type.OBJECT_ARRAY -> {

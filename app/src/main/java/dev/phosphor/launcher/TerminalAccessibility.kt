@@ -69,7 +69,8 @@ internal class TerminalAccessibility(
         for (i in previous.indices) {
             val a = previous[i]
             val b = next[i]
-            if (a.label != b.label || a.rect != b.rect || (a.hold != null) != (b.hold != null)) return true
+            if (a.label != b.label || a.rect != b.rect || (a.hold != null) != (b.hold != null)
+                || a.swipeUp?.label != b.swipeUp?.label) return true
         }
         return false
     }
@@ -121,6 +122,7 @@ internal class TerminalAccessibility(
             isEnabled = true
             if (isClickable) addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_CLICK)
             if (isLongClickable) addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_LONG_CLICK)
+            target?.swipeUp?.let { addAction(AccessibilityNodeInfo.AccessibilityAction(R.id.dock_swipe, it.label)) }
             addAction(if (isAccessibilityFocused) AccessibilityNodeInfo.AccessibilityAction.ACTION_CLEAR_ACCESSIBILITY_FOCUS
                 else AccessibilityNodeInfo.AccessibilityAction.ACTION_ACCESSIBILITY_FOCUS)
             setBoundsInParent(bounds)
@@ -146,6 +148,12 @@ internal class TerminalAccessibility(
             AccessibilityNodeInfo.ACTION_CLICK -> {
                 val click = target?.click ?: return false
                 click()
+                send(id, AccessibilityEvent.TYPE_VIEW_CLICKED)
+                true
+            }
+            R.id.dock_swipe -> {
+                val swipe = target?.swipeUp ?: return false
+                swipe.run()
                 send(id, AccessibilityEvent.TYPE_VIEW_CLICKED)
                 true
             }

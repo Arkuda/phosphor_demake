@@ -1,0 +1,27 @@
+<resources>
+    <string name="page_cat">котик</string>
+    <string name="cat_default_name">Пиксель</string>
+    <string name="cat_rename">сменить имя</string>
+    <string name="cat_name_prompt">имя кота</string>
+    <string name="cat_food">сытость</string>
+    <string name="cat_joy">радость</string>
+    <string name="cat_energy">энергия</string>
+    <string name="cat_feed">покормить</string>
+    <string name="cat_play">поиграть</string>
+    <string name="cat_pet">погладить</string>
+    <string name="cat_sleep">уложить</string>
+    <string name="cat_wake">разбудить</string>
+    <string name="cat_home_on">кот на главной: вкл</string>
+    <string name="cat_home_off">кот на главной: выкл</string>
+    <string name="cat_asleep">видит рыбку во сне…</string>
+    <string name="cat_hungry">мяу? пора поесть!</string>
+    <string name="cat_bored">погоняем мячик?</string>
+    <string name="cat_tired">зевает… пора поспать</string>
+    <string name="cat_happy">мурчит как моторчик</string>
+    <string name="cat_calm">смотрит на звёзды</string>
+    <string name="cat_fed">ням-ням… мяу!</string>
+    <string name="cat_played">прыг! поймал!</string>
+    <string name="cat_petted">мур-р-р…</string>
+    <string name="cat_napping">з-з-з… посплю пару часов</string>
+    <string name="cat_awake">потягушки!</string>
+</resources>

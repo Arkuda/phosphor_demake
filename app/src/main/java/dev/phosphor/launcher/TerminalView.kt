@@ -36,6 +36,10 @@ class TerminalView(    internal val host:MainActivity):View(host) {
     private val tools=Tools(host)
     val editor=DashboardEditor(this)
     private val eyeCandy=EyeCandy()
+    internal val tapX: Float get() = gestures.downX
+    private val cat by lazy { PocketCat(host) }
+    private val aquarium by lazy { Aquarium(host) }
+    private val satellites = lazy { SatelliteTracker(host) }
     private val calendarWidget=CalendarWidget(host)
     private val crtEffect=CrtEffect()
     private val hourlyForecast=HourlyForecastPanel()
@@ -116,7 +120,12 @@ class TerminalView(    internal val host:MainActivity):View(host) {
         weatherLabelTime=Long.MIN_VALUE
         accessibility.resetDescription()
     }
-    fun close(){gestures.cancel();tools.close();if(editor.active)editor.close()}
+    fun close(){
+        gestures.cancel()
+        tools.close()
+        if(satellites.isInitialized()) satellites.value.close()
+        if(editor.active)editor.close()
+    }
     fun home(){host.finishPageTransition();transientPage=null;pageIndex=0;drawerScroll=0f;invalidate()}
     fun showPage(page:String){host.closeSettingsMenu();transientPage=page;host.drawer(false);invalidate()}
     fun currentPage():String { val pages=host.pages(); return if(drawer)"apps" else transientPage?:pages[pageIndex.coerceIn(0,pages.lastIndex)] }
@@ -177,7 +186,16 @@ class TerminalView(    internal val host:MainActivity):View(host) {
             val y=headerHeight+if(page=="apps"||page=="favorites")max(18f,appCaptionHeight)else 18f
             val h=bottom-y
             if(h>0f)when(page){
-                "dashboard"->{refreshLayout();if(layout!=null)customDashboard(u,y,h)else dashboard(u,y,h)}
+                "dashboard"->{
+                    refreshLayout()
+                    val companion = h >= 140f && host.prefs.getBoolean("cat_companion", false)
+                    val available = if (companion) h - PocketCat.COMPANION_HEIGHT else h
+                    if(layout!=null)customDashboard(u,y,available)else dashboard(u,y,available)
+                    if(companion)cat.companion(u,bottom)
+                }
+                "cat"->cat.draw(u,16f,y,508f,h)
+                "aquarium"->aquarium.draw(u,16f,y,508f,h)
+                "satellites"->satellites.value.draw(u,16f,y,508f,h)
                 "weather"->drawWeatherPage(u,y,h)
                 "inbox"->{clock(u,y,h*.19f);var top=y+h*.21f;val m=host.device.media;if(m!=null){media(u,16f,top,508f,135f);top+=149};log(u,16f,top,508f,y+h-top)}
                 "monitor"->{clock(u,y,h*.2f);system(u,16f,y+h*.23f,508f,h*.23f);net(u,16f,y+h*.48f,508f,h*.5f)}
@@ -782,9 +800,16 @@ class TerminalView(    internal val host:MainActivity):View(host) {
             }else{
                 u.text(label?:"+",x+5f,y+(layout.rowHeight-18f*u.fontScale)/2f,18f,if(app!=null)u.ink.fg else u.ink.dim,layout.cellWidth-10f)
             }
-            u.hit(label?.let{L10n.text(R.string.term_open_app,it)}?:L10n.text(R.string.term_choose_dock,i+1),x,y,layout.cellWidth,layout.rowHeight,hold={host.dock.chooseSlot(i)}){
-                if(app==null)host.dock.chooseSlot(i) else {host.drawer(false);host.device.launch(app)}
+            val swipe = app?.let(host.dock::swipe)
+            if (swipe != null) {
+                val cx = x + layout.cellWidth / 2
+                u.line(cx-6f,y+4f,cx,y,u.ink.fg,1.8f)
+                u.line(cx,y,cx+6f,y+4f,u.ink.fg,1.8f)
             }
+            u.targets.add(TouchTarget(RectF(x,y,x+layout.cellWidth,y+layout.rowHeight),
+                label?.let{L10n.text(R.string.term_open_app,it)}?:L10n.text(R.string.term_choose_dock,i+1),
+                click={if(app==null)host.dock.chooseSlot(i) else {host.drawer(false);host.device.launch(app)}},
+                hold={host.dock.chooseSlot(i)},swipeUp=swipe))
         }
         val total=host.pages().size
         for(i in 0 until total)u.dot(270f+(i-(total-1)/2f)*12,logicalHeight-3,if(i==pageIndex)2f else 1.1f,if(i==pageIndex)u.ink.accent else u.ink.border)

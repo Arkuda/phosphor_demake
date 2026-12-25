@@ -67,7 +67,11 @@
     <string name="menus_page_animation">page animation</string>
     <string name="menus_already_default">Phosphor is already your default launcher</string>
     <string name="menus_about_title">Phosphor · independent implementation</string>
-    <string name="menus_about_body">Native terminal launcher inspired by phosphor.zanoski.com. Not the original commercial app or affiliated with its author.\n\nNo ads, accounts or analytics. Apps, calendar, notes and notifications remain on this device. Weather sends the chosen city to Open-Meteo geocoding and coordinates to Open-Meteo forecasts. If that forecast service is unreachable, coordinates are sent to wttr.in instead. Device location is rounded to two decimals; weather is requested only when configured.\n\nascii.rest artwork by @bas3line is bundled under the MIT license and plays entirely offline. License: settings → ASCII art.\n\nSwipe ↑ apps · ↓ system shade · ← → pages. Hold blank space for pages; hold an app for dock/favorites/info/uninstall. All permissions are optional.</string>
+    <string name="menus_about_body">Native terminal launcher inspired by phosphor.zanoski.com. Not the original commercial app or affiliated with its author.\n\nNo ads, accounts or analytics. Apps, calendar, notes and notifications remain on this device. Weather sends the chosen city to Open-Meteo geocoding and coordinates to Open-Meteo forecasts. If that forecast service is unreachable, coordinates are sent to wttr.in instead. Device location is rounded to two decimals; weather is requested only when configured. The satellite tracker downloads orbits from CelesTrak on request, without sending your coordinates.\n\nascii.rest artwork by @bas3line is bundled under the MIT license and plays entirely offline. License: settings → ASCII art.\n\nSwipe ↑ apps · ↓ system shade · ← → pages. Hold blank space for pages; hold an app for dock/favorites/info/uninstall. All permissions are optional.</string>
+    <item type="id" name="dock_swipe"/>
+    <string name="dock_swipe">swipe up · %1$s</string>
+    <string name="dock_no_swipe">no shortcut</string>
+    <string name="dock_missing">app not installed</string>
     <string name="menus_offline_art">ascii.rest · offline art</string>
     <string name="menus_browse_art">browse catalogue · %1$d pieces</string>
     <string name="menus_open_art">open art page</string>

@@ -1,0 +1,27 @@
+<resources>
+    <string name="page_cat">pocket cat</string>
+    <string name="cat_default_name">Pixel</string>
+    <string name="cat_rename">rename</string>
+    <string name="cat_name_prompt">cat name</string>
+    <string name="cat_food">food</string>
+    <string name="cat_joy">joy</string>
+    <string name="cat_energy">energy</string>
+    <string name="cat_feed">feed</string>
+    <string name="cat_play">play</string>
+    <string name="cat_pet">pet</string>
+    <string name="cat_sleep">nap</string>
+    <string name="cat_wake">wake up</string>
+    <string name="cat_home_on">cat on dashboard: on</string>
+    <string name="cat_home_off">cat on dashboard: off</string>
+    <string name="cat_asleep">dreaming of fish…</string>
+    <string name="cat_hungry">meow? time to eat!</string>
+    <string name="cat_bored">let’s chase that ball!</string>
+    <string name="cat_tired">yawn… time for a nap</string>
+    <string name="cat_happy">purring like a motor</string>
+    <string name="cat_calm">watching the stars</string>
+    <string name="cat_fed">munch, munch… meow!</string>
+    <string name="cat_played">pounce! got it!</string>
+    <string name="cat_petted">purrrrr…</string>
+    <string name="cat_napping">zzz… a two-hour nap</string>
+    <string name="cat_awake">a big stretch!</string>
+</resources>

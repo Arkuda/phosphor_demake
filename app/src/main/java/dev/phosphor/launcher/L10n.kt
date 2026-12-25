@@ -70,6 +70,9 @@ object L10n {
         "progress" -> text(R.string.page_progress)
         "binary" -> text(R.string.page_binary)
         "fortune" -> text(R.string.page_fortune)
+        "cat" -> text(R.string.page_cat)
+        "aquarium" -> text(R.string.page_aquarium)
+        "satellites" -> text(R.string.page_satellites)
         else -> key
     }
     fun actionName(key: String): String = when (key) {

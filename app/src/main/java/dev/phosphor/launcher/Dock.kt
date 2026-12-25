@@ -13,6 +13,68 @@ class Dock(private val host: MainActivity) {
     private var namesApps: List<AppEntry>? = null
     private var customNames: JSONObject? = null
     private val displayNames = HashMap<ComponentName, String>()
+    private var swipeSource: String? = null
+    private var swipeApps: List<AppEntry>? = null
+    private var swipeLanguage = ""
+    private val swipes = HashMap<ComponentName, SwipeAction>()
+
+    internal fun swipe(app: AppEntry): SwipeAction? {
+        val raw = host.prefs.getString(SWIPE_KEY, null)
+        val apps = host.device.apps
+        if (raw != swipeSource || apps !== swipeApps || L10n.language != swipeLanguage) {
+            swipeSource = raw
+            swipeApps = apps
+            swipeLanguage = L10n.language
+            swipes.clear()
+            if (raw != null) {
+                val actions = JSONObject(raw)
+                for (key in actions.keys()) {
+                    val component = ComponentName.unflattenFromString(key) ?: continue
+                    val value = actions.getString(key)
+                    val id = value.substringAfter(':')
+                    swipes[component] = when (value.substringBefore(':')) {
+                        "page" -> SwipeAction(L10n.pageName(id)) { host.openPage(id) }
+                        "quick" -> SwipeAction(L10n.actionName(id)) { host.drawer(false); host.quick(id) }
+                        "app" -> {
+                            val target = ComponentName.unflattenFromString(id)
+                            val entry = apps.find { it.component == target }
+                            SwipeAction(entry?.label ?: L10n.text(R.string.dock_missing)) {
+                                if (entry == null) host.toast(L10n.text(R.string.dock_missing))
+                                else { host.drawer(false); host.device.launch(entry) }
+                            }
+                        }
+                        else -> continue
+                    }
+                }
+            }
+        }
+        return swipes[app.component]
+    }
+
+    private fun editSwipe(app: AppEntry) {
+        fun save(value: String?) {
+            val actions = JSONObject(host.prefs.getString(SWIPE_KEY, "{}")!!)
+            actions.put(app.component.flattenToString(), value)
+            host.prefs.edit().putString(SWIPE_KEY, actions.toString()).apply()
+        }
+        val choices = listOf(R.string.menus_choose_app, R.string.menus_quick_actions,
+            R.string.menus_page_type, R.string.dock_no_swipe)
+        host.choose(L10n.text(R.string.dock_swipe, displayName(app)), choices.map(L10n::text)) {
+            when (it) {
+                0 -> host.pickApp(L10n.text(R.string.menus_choose_app), null, false) { other ->
+                    if (other != null) save("app:${other.component.flattenToString()}")
+                }
+                1 -> {
+                    val actions = BackupCodec.quickActions.toList()
+                    host.choose(L10n.text(R.string.menus_quick_actions), actions.map(L10n::actionName)) { n ->
+                        save("quick:${actions[n]}")
+                    }
+                }
+                2 -> host.choosePage { page -> save("page:$page") }
+                3 -> save(null)
+            }
+        }
+    }
 
     fun displayName(app: AppEntry): String {
         val source = host.prefs.getString(NAME_KEY, null)
@@ -60,7 +122,7 @@ class Dock(private val host: MainActivity) {
                 val apps = host.device.apps
                 if (apps.isEmpty()) host.toast(L10n.text(R.string.menus_apps_loading))
                 else {
-                    host.prefs.edit().remove(NAME_KEY).apply()
+                    host.prefs.edit().remove(NAME_KEY).remove(SWIPE_KEY).apply()
                     save(defaults(apps))
                 }
             }
@@ -74,7 +136,10 @@ class Dock(private val host: MainActivity) {
             pickSlot(index)
             return
         }
-        host.choose(L10n.text(R.string.menus_dock_slot_title,index+1,displayName(app)), listOf(L10n.text(R.string.menus_choose_app),L10n.text(R.string.menus_rename_label),L10n.text(R.string.menus_empty_slot))) { action ->
+        val up = swipe(app)?.label ?: L10n.text(R.string.dock_no_swipe)
+        host.choose(L10n.text(R.string.menus_dock_slot_title,index+1,displayName(app)), listOf(
+            L10n.text(R.string.menus_choose_app), L10n.text(R.string.menus_rename_label),
+            L10n.text(R.string.menus_empty_slot), L10n.text(R.string.dock_swipe, up))) { action ->
             when (action) {
                 0 -> pickSlot(index)
                 1 -> host.inputLine(L10n.text(R.string.menus_dock_label), displayName(app), L10n.text(R.string.menus_blank_label,app.label)) { value ->
@@ -86,6 +151,7 @@ class Dock(private val host: MainActivity) {
                     host.redraw()
                 }
                 2 -> assign(index, null)
+                3 -> editSwipe(app)
             }
         }
     }
@@ -174,6 +240,7 @@ class Dock(private val host: MainActivity) {
         const val SLOT_COUNT = 5
         const val PREF_KEY = "dock_apps"
         const val NAME_KEY = "dock_names"
+        const val SWIPE_KEY = "dock_swipes"
         val DEFAULT_NAMES = listOf("phone", "messages", "chrome", "camera", "maps", "browser", "music", "files", "settings")
     }
 }

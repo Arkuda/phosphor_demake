@@ -1,5 +1,13 @@
 # Phosphor — independent Android implementation
 
+## 1.8.9 — pocket cat, aquarium, satellite tracker and dock shortcuts
+
+- **Pocket cat:** name, feed, pet, play with or put your cat to sleep. Care persists across restarts. An optional miniature cat appears above the dock.
+- **Night aquarium:** feed animated ASCII fish by tapping the tank, pick moon, neon or dusk lighting, and pause the scene.
+- **Satellites:** download CelesTrak orbits and see approximate passes above a chosen location. The catalog is cached for offline use; observer coordinates stay on the device.
+- **Dock shortcuts:** hold a dock app to assign a swipe-up action that opens a second app, runs a quick action or opens a page. An ordinary tap still opens the original app.
+- Android version: 1.8.9 / versionCode 25.
+
 ## 1.8.1 — uninstall fix
 
 - The long-press **uninstall** item now works: the system uninstall confirmation screen appeared to open and silently close because Android requires the calling app to hold `REQUEST_DELETE_PACKAGES`. The permission is added to the manifest; it is a normal install-time permission, so it is granted on update without any user action.

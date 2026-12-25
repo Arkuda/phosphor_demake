@@ -176,8 +176,12 @@ internal class TerminalGestures(
                     val dy = y - downY
                     if (!drawer && !scrolled && abs(dx) > 70f && abs(dx) > abs(dy) * 1.3f) {
                         if (changePage(if (dx < 0f) 1 else -1)) view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                    } else if (!drawer && !appPage && !scrolled && abs(dy) > 70f && abs(dy) > abs(dx)) {
-                        verticalSwipe(dy < 0f)
+                    } else if (!scrolled && abs(dy) > 70f && abs(dy) > abs(dx)) {
+                        val swipe = if (dy < 0f) targetAt(downX, downY)?.swipeUp else null
+                        if (swipe != null) {
+                            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                            swipe.run()
+                        } else if (!drawer && !appPage) verticalSwipe(dy < 0f)
                     } else if (!suppressClick && !scrolled && abs(dx) < 70f && abs(dy) < 70f) {
                         // Finger jitter below the page-swipe threshold need not eat a tap.
                         targetAt(x, y)?.click?.invoke()

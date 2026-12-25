@@ -1,0 +1,10 @@
+<resources>
+    <string name="page_aquarium">аквариум</string>
+    <string name="aquarium_drop">бросить сюда корм</string>
+    <string name="aquarium_feed">покормить</string>
+    <string name="aquarium_moon">свет: луна</string>
+    <string name="aquarium_neon">свет: неон</string>
+    <string name="aquarium_dusk">свет: закат</string>
+    <string name="aquarium_pause">пауза</string>
+    <string name="aquarium_resume">дальше</string>
+</resources>

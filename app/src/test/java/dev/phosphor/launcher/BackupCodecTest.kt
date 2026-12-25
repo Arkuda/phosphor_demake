@@ -236,6 +236,19 @@ class BackupCodecTest {
     }
 
     @Test
+    fun optionalPagesAndSwipeTargetsRoundTripButUnknownActionsAreRejected() {
+        val actions = """{"a/A":"page:cat","b/B":"quick:torch","c/C":"app:d/D"}"""
+        val text = BackupCodec.build(snap("pages" to """["cat","aquarium","satellites"]""",
+            "dock_swipes" to actions), setOf(BackupCodec.Section.LAUNCHER), "1", "now")
+        val ok = BackupCodec.validate(text) as BackupCodec.Validation.Ok
+        val launcher = ok.root.getJSONObject("sections").getJSONObject("launcher")
+        assertEquals("app:d/D", launcher.getJSONObject("dock_swipes").getString("c/C"))
+        for (invalid in listOf("quick:bad", "page:missing", "app:bad", "url:https://example.org")) {
+            assertEquals("value:dock_swipes", reason(BackupCodec.validate(text.replace("quick:torch", invalid))))
+        }
+    }
+
+    @Test
     fun dockRulesRejected() {
         assertEquals("value:dock_apps", reason(
             BackupCodec.validate(doc("""{"launcher":{"dock_apps":["a","b","c"]}}"""))))

@@ -1,0 +1,10 @@
+<resources>
+    <string name="page_aquarium">aquarium</string>
+    <string name="aquarium_drop">drop food here</string>
+    <string name="aquarium_feed">feed fish</string>
+    <string name="aquarium_moon">light: moon</string>
+    <string name="aquarium_neon">light: neon</string>
+    <string name="aquarium_dusk">light: dusk</string>
+    <string name="aquarium_pause">pause</string>
+    <string name="aquarium_resume">resume</string>
+</resources>

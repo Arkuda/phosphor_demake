@@ -25,12 +25,15 @@ import android.widget.Toast
 import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
 import org.json.JSONArray
+import org.json.JSONObject
 
 class MainActivity : Activity(), LauncherHost {
     override val activity: Activity get() = this
     override lateinit var prefs: SharedPreferences
     override lateinit var device: DeviceRepository
     private lateinit var terminal: TerminalView
+    internal val tapX: Float get() = terminal.tapX
+    internal fun openPage(page: String) = terminal.showPage(page)
     private lateinit var search: EditText
     private lateinit var frame: FrameLayout
     private lateinit var pageTransition: PageTransition
@@ -232,7 +235,10 @@ class MainActivity : Activity(), LauncherHost {
             }
         }
     }
-    private fun choosePage(done:(String)->Unit) { val kinds=listOf("dashboard","weather","inbox","monitor","zen","art","agenda","media","apps","favorites","today","notes","todo","pomodoro","calc","world","sky","battery","storage","fetch","donut","fire","life","pipes","countdown","progress","binary","fortune");choose(L10n.text(R.string.menus_page_type),kinds.map(L10n::pageName)){done(kinds[it])} }
+    internal fun choosePage(done: (String) -> Unit) {
+        val kinds = BackupCodec.pageKinds.toList()
+        choose(L10n.text(R.string.menus_page_type), kinds.map(L10n::pageName)) { done(kinds[it]) }
+    }
     fun appMenu(app:AppEntry) {
         choose(app.label,listOf(L10n.text(if(dock.isPinned(app))R.string.menus_unpin else R.string.menus_pin),L10n.text(if(favorites.isFavorite(app))R.string.menus_unfavorite else R.string.menus_favorite),L10n.text(R.string.menus_app_info),L10n.text(R.string.menus_uninstall))){ n->when(n){
             0->dock.togglePin(app)
@@ -435,6 +441,10 @@ class MainActivity : Activity(), LauncherHost {
     /** Components that are not installed here; kept verbatim, never replaced by name. */
     private fun missingApps(plan: BackupImport.Plan): List<String> {
         val missing = LinkedHashSet<String>()
+        fun check(component: String) {
+            val pkg = component.substringBefore('/')
+            if (runCatching { packageManager.getPackageInfo(pkg, 0) }.isFailure) missing += component
+        }
         fun scan(raw: String?) {
             val arr = raw ?: return
             runCatching {
@@ -442,14 +452,20 @@ class MainActivity : Activity(), LauncherHost {
                 for (i in 0 until a.length()) {
                     val component = if (a.isNull(i)) null else a.optString(i)
                     if (component.isNullOrEmpty()) continue
-                    val pkg = component.substringBefore('/')
-                    if (runCatching { packageManager.getPackageInfo(pkg, 0) }.isFailure) missing += component
+                    check(component)
                 }
             }
         }
         scan(plan.values["dock_apps"] as? String)
         scan(plan.values["favorite_apps"] as? String)
+        for (component in swipeApps(plan)) check(component)
         return missing.toList()
+    }
+
+    private fun swipeApps(plan: BackupImport.Plan): List<String> {
+        val actions = JSONObject(plan.values["dock_swipes"] as? String ?: return emptyList())
+        return actions.keys().asSequence().map { actions.getString(it) }
+            .filter { it.startsWith("app:") }.map { it.substringAfter(':') }.toList()
     }
 
     private fun sectionName(section: BackupCodec.Section): String = when (section) {
@@ -475,7 +491,7 @@ class MainActivity : Activity(), LauncherHost {
             val dock = JSONArray(plan.values["dock_apps"] as? String ?: "[]")
             var count = 0
             for (i in 0 until dock.length()) if (!dock.isNull(i)) count++
-            count + JSONArray(plan.values["favorite_apps"] as? String ?: "[]").length()
+            count + JSONArray(plan.values["favorite_apps"] as? String ?: "[]").length() + swipeApps(plan).size
         }.getOrDefault(0)
         val body = buildString {
             appendLine(L10n.text(R.string.menus_backup_info_file, plan.createdAt, plan.appVersion))
@@ -607,7 +623,7 @@ class MainActivity : Activity(), LauncherHost {
         }}
     }
     internal fun editQuick() {
-        val actions=listOf("torch","wifi","bluetooth","sound","do not disturb","location","battery saver","settings","internet","alarm","calendar","camera","calc","notifications","display","volume","airplane mode","hotspot","search","voicenote")
+        val actions=BackupCodec.quickActions.toList()
         val chosen=terminal.quickNames().toMutableList()
         val checked=actions.map{it in chosen}.toBooleanArray()
         val ink=Inks.get(prefs.getString("theme","phosphor"))

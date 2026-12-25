@@ -1,0 +1,24 @@
+<resources>
+    <string name="page_satellites">спутники</string>
+    <string name="sat_coordinates">широта и долгота через пробел</string>
+    <string name="sat_bad_coordinates">Пример: 53.20 50.15 · широта от −90 до 90, долгота от −180 до 180</string>
+    <string name="sat_site">точка наблюдения</string>
+    <string name="sat_load">загрузить орбиты</string>
+    <string name="sat_update">обновить</string>
+    <string name="sat_wait">Следующее обновление с %1$s</string>
+    <string name="sat_busy">расчёт…</string>
+    <string name="sat_error">не удалось обновить орбиты</string>
+    <string name="sat_expired">орбите более 7 дней · обновите</string>
+    <string name="sat_old">устарело</string>
+    <string name="sat_initial">загрузите орбиты с CelesTrak</string>
+    <string name="sat_private">координаты остаются на телефоне</string>
+    <string name="sat_hint">точка на краю — восход спутника</string>
+    <string name="sat_need_site">укажите точку наблюдения</string>
+    <string name="sat_no_pass">нет пролётов в ближайшие 24 ч</string>
+    <string name="sat_above">сейчас над горизонтом</string>
+    <string name="sat_next">пролёты · время телефона ≈</string>
+    <string name="sat_local">над горизонтом ≠ виден глазом</string>
+    <string name="sat_iss">МКС · ISS (ZARYA)</string>
+    <string name="sat_position">аз %1$d° · угол %2$d° · %3$d км</string>
+    <string name="sat_cardinal">СВЮЗ</string>
+</resources>

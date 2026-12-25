@@ -1,0 +1,24 @@
+<resources>
+    <string name="page_satellites">satellites</string>
+    <string name="sat_coordinates">latitude and longitude, separated by a space</string>
+    <string name="sat_bad_coordinates">Example: 53.20 50.15 · latitude −90 to 90, longitude −180 to 180</string>
+    <string name="sat_site">observer location</string>
+    <string name="sat_load">download orbits</string>
+    <string name="sat_update">refresh</string>
+    <string name="sat_wait">Next update from %1$s</string>
+    <string name="sat_busy">working…</string>
+    <string name="sat_error">orbit update failed</string>
+    <string name="sat_expired">orbit over 7 days old · refresh</string>
+    <string name="sat_old">stale</string>
+    <string name="sat_initial">download orbits from CelesTrak</string>
+    <string name="sat_private">coordinates stay on this device</string>
+    <string name="sat_hint">dot on rim = rise direction</string>
+    <string name="sat_need_site">choose an observer location</string>
+    <string name="sat_no_pass">no passes in the next 24 hours</string>
+    <string name="sat_above">above the horizon now</string>
+    <string name="sat_next">passes · phone time ≈</string>
+    <string name="sat_local">above horizon ≠ visible by eye</string>
+    <string name="sat_iss">ISS (ZARYA)</string>
+    <string name="sat_position">az %1$d° · el %2$d° · %3$d km</string>
+    <string name="sat_cardinal">NESW</string>
+</resources>

@@ -50,7 +50,9 @@ object Inks {
     )
     fun get(name: String?) = all.firstOrNull { it.name == name } ?: all[0]
 }
-data class TouchTarget(val rect: RectF, val label: String, val click: () -> Unit, val hold: (() -> Unit)? = null)
+data class SwipeAction(val label: String, val run: () -> Unit)
+data class TouchTarget(val rect: RectF, val label: String, val click: () -> Unit,
+                       val hold: (() -> Unit)? = null, val swipeUp: SwipeAction? = null)
 
 class TerminalUi(val canvas: Canvas, val ink: Ink, val width: Float, val height: Float, val time: Float, val fontScale: Float = 1f, val frames: Boolean = true, val lines: String = "full") {
     val targets = ArrayList<TouchTarget>()
