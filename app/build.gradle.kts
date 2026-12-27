@@ -51,8 +51,8 @@ android {
         applicationId = "dev.phosphor.launcher"
         minSdk = 26
         targetSdk = 35
-        versionCode = 26
-        versionName = "1.8.10"
+        versionCode = 27
+        versionName = "1.8.11"
         // The sherpa-onnx AAR ships four ABIs; keep the two that matter (phone + emulator).
         ndk { abiFilters.addAll(listOf("arm64-v8a", "x86_64")) }
     }

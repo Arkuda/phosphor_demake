@@ -900,11 +900,16 @@ class TerminalView(    internal val host:MainActivity):View(host) {
             u.text(app.label.lowercase(),labelX,yy+13*u.fontScale,21f,u.ink.fg,422f-labelX)
             u.text("×"+host.device.launchCount(app.component.flattenToString()),430f,yy+14*u.fontScale,18f,u.ink.dim,80f)
             u.line(26f,yy+rowH-1f,514f,yy+rowH-1f,TerminalUi.withAlpha(u.ink.border,90))
-            u.hit(L10n.text(R.string.term_add_favorite,app.label),16f,yy,508f,rowH){
-                host.favorites.toggle(app)
-                drawerScroll=0f
-                host.redraw()
-            }
+            if (u.recordHits) u.targets.add(TouchTarget(
+                RectF(16f, yy, 524f, yy + rowH),
+                L10n.text(R.string.term_add_favorite, app.label),
+                click = {
+                    host.favorites.toggle(app)
+                    drawerScroll = 0f
+                    host.redraw()
+                },
+                swipeSideways = { host.favorites.dismissSuggestion(app) }
+            ))
         }
     }
 

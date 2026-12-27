@@ -53,6 +53,12 @@ class Favorites(private val host: MainActivity) {
             .toList()
     }
 
+    /** Clear the launch signal so this app leaves the suggestions strip. */
+    fun dismissSuggestion(app: AppEntry) {
+        host.device.resetLaunchCount(app.component.flattenToString())
+        host.redraw()
+    }
+
     fun isFavorite(app: AppEntry): Boolean {
         load()
         return app.component.flattenToString() in keys

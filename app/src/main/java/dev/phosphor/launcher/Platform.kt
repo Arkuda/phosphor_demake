@@ -360,6 +360,10 @@ class DeviceRepository(context: Context, val onChange: () -> Unit) {
 
     fun launchCount(key: String): Int = launchCounts[key]?.count ?: 0
 
+    fun resetLaunchCount(key: String) {
+        if (launchCounts.remove(key) != null) saveLaunchCounts()
+    }
+
     /**
      * A single launch is no signal; an app is offered as a favorite suggestion
      * only once it was launched at least [MIN_LAUNCHES] times with the most
@@ -370,6 +374,12 @@ class DeviceRepository(context: Context, val onChange: () -> Unit) {
         return s.count >= MIN_LAUNCHES && System.currentTimeMillis() - s.lastTs <= LAUNCH_WINDOW_MS
     }
 
+    private fun saveLaunchCounts() {
+        val obj = JSONObject()
+        launchCounts.forEach { (name, stat) -> obj.put(name, JSONObject().put("c", stat.count).put("t", stat.lastTs)) }
+        prefs.edit().putString(LAUNCH_COUNTS_KEY, obj.toString()).apply()
+    }
+
     private fun recordLaunch(key: String) {
         val s = launchCounts[key]
         launchCounts[key] = LaunchStat((s?.count ?: 0) + 1, System.currentTimeMillis())
@@ -378,9 +388,7 @@ class DeviceRepository(context: Context, val onChange: () -> Unit) {
             launchCounts.clear()
             launchCounts.putAll(keep)
         }
-        val obj = JSONObject()
-        launchCounts.forEach { (name, stat) -> obj.put(name, JSONObject().put("c", stat.count).put("t", stat.lastTs)) }
-        prefs.edit().putString(LAUNCH_COUNTS_KEY, obj.toString()).apply()
+        saveLaunchCounts()
     }
 
     private fun readBattery(intent: Intent) {
