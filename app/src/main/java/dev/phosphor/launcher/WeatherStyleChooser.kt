@@ -107,13 +107,17 @@ internal object WeatherStyleChooser {
             // so their preview shows how their symbols change with conditions.
             val glyphs = style == WeatherArtStyle.TERMINAL || style == WeatherArtStyle.POSTCARD || style == WeatherArtStyle.ORBITAL
             val elapsed = if (animate) now - sampledFrom else 0L
-            val weather = if (glyphs) samples[(elapsed / SAMPLE_MS % samples.size).toInt()] else samples[0]
+            val weather = when {
+                style.sector != null -> host.device.weather
+                glyphs -> samples[(elapsed / SAMPLE_MS % samples.size).toInt()]
+                else -> samples[0]
+            }
             val saved = canvas.save()
             canvas.translate((width - WIDTH * scale) / 2f, (height - HEIGHT * scale) / 2f)
             canvas.scale(scale, scale)
             canvas.clipRect(0f, 0f, WIDTH, HEIGHT)
             val ui = TerminalUi(canvas, ink, WIDTH, HEIGHT, now / 1000f)
-            WeatherArtwork.draw(ui, 0f, 0f, WIDTH, HEIGHT, weather, style)
+            host.weatherArtwork.draw(ui, 0f, 0f, WIDTH, HEIGHT, weather, style, host.device.saver)
             canvas.restoreToCount(saved)
             if (animate) {
                 val delay = if (glyphs) SAMPLE_MS - elapsed % SAMPLE_MS else if (host.device.saver) 250L else 83L

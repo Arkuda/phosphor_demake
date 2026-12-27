@@ -49,6 +49,8 @@ class MainActivity : Activity(), LauncherHost {
     private var pageCache:List<String> = listOf("dashboard","weather","agenda","monitor","zen")
     private var voiceNote:VoiceNoteDialog?=null
     private var settingsMenu:SettingsMenu?=null
+    internal val themeStudio by lazy { ThemeStudio(this) }
+    internal val weatherArtwork by lazy { WeatherArtwork() }
     private var backCallback: OnBackInvokedCallback? = null
     private var pendingBackup: Pair<Set<BackupCodec.Section>, String>? = null
     private val prefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
@@ -56,11 +58,20 @@ class MainActivity : Activity(), LauncherHost {
             L10n.refresh()
             if (::search.isInitialized) search.hint = L10n.text(R.string.menus_search_hint)
         }
-        if (::terminal.isInitialized) { applyInk(); redraw() }
+        if (::terminal.isInitialized) {
+            if (key == "theme" || key == null) applyInk()
+            redraw()
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        themeStudio.exporting?.let { outState.putString("exportingTheme", it.encode()) }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        savedInstanceState?.getString("exportingTheme")?.let { themeStudio.exporting = ThemePacks.decode(it) }
         BakedWeatherRenderer.init(assets)
         prefs = getSharedPreferences("phosphor", MODE_PRIVATE)
         device = DeviceRepository(this) { if (::terminal.isInitialized) redraw() }
@@ -167,6 +178,10 @@ class MainActivity : Activity(), LauncherHost {
         AppPicker(this).multiple(title, selected, onSave)
     }
     internal fun animatePageChange(direction: Int, swap: () -> Unit) {
+        if (prefs.getBoolean("worldBackdrop", false)) {
+            swap()
+            return
+        }
         pageTransition.start(PageAnimation.fromKey(prefs.getString("pageAnimation", null)), direction,
             Inks.get(prefs.getString("theme", "phosphor")), device.saver, swap)
     }
@@ -189,6 +204,8 @@ class MainActivity : Activity(), LauncherHost {
     fun quick(name:String) {
         when {
             name=="calc" -> terminal.showPage("calc")
+            name=="console" -> openConsole()
+            name=="briefing" || name=="living" -> openPage(name)
             name=="search" -> drawer(true)
             name=="notifications" -> expandNotifications()
             name=="voicenote" -> permission(Manifest.permission.RECORD_AUDIO){showVoiceNote()}
@@ -247,10 +264,15 @@ class MainActivity : Activity(), LauncherHost {
             3->open(Intent(Intent.ACTION_DELETE,Uri.parse("package:${app.component.packageName}")))
         }}
     }
-    fun settings() = showSettings(openWeather = false)
-    private fun showSettings(openWeather: Boolean) {
+    fun settings() = openSection("root")
+    internal fun openSection(key: String) {
         closeSettingsMenu()
-        settingsMenu = SettingsMenu(this, openWeather).also { it.show() }
+        settingsMenu = SettingsMenu(this, key).also { it.show() }
+    }
+    internal fun openConsole() {
+        closeSettingsMenu()
+        if (terminal.drawer) drawer(false)
+        terminal.openConsole()
     }
     fun enterBlockEditor() {
         closeSettingsMenu()
@@ -385,6 +407,10 @@ class MainActivity : Activity(), LauncherHost {
     }
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == ThemeStudio.IMPORT || requestCode == ThemeStudio.EXPORT) {
+            themeStudio.result(requestCode, resultCode, data?.data)
+            return
+        }
         if (requestCode == 43) { handleImportResult(resultCode, data); return }
         if (requestCode == 44) { handleLayoutImport(resultCode, data); return }
         if (requestCode == 45) { handleLayoutExport(resultCode, data); return }
@@ -609,7 +635,7 @@ class MainActivity : Activity(), LauncherHost {
             }
         }
     }
-    fun weatherSettings() = showSettings(openWeather = true)
+    fun weatherSettings() = openSection("weather")
     internal fun permissions() {
         choose(L10n.text(R.string.menus_optional_access),listOf(L10n.text(R.string.menus_notifications_media),L10n.text(R.string.menus_calendar_events),L10n.text(R.string.menus_weather_permission),L10n.text(R.string.menus_camera_torch),L10n.text(R.string.menus_bluetooth_state),L10n.text(R.string.menus_timer_notifications),L10n.text(R.string.menus_precise_alarm),L10n.actionName("do not disturb"))){n->when(n){
             0->open(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))

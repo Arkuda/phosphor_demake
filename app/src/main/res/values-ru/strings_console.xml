@@ -1,0 +1,41 @@
+<resources>
+    <string name="page_console">командная строка</string>
+    <string name="console_prompt">&gt; ввести команду _</string>
+    <string name="console_hint">команда или пример</string>
+    <string name="console_run">Выполнить команду</string>
+    <string name="console_try">Нажмите на пример, чтобы изменить</string>
+    <string name="console_examples">помощь\n12500 * 0.87\nпогода завтра\nзадача купить кофе\nтаймер 15м\nстраница сводка\nоткрой tg\n100 USD в руб\n15:00 МСК в UTC\nнастройки тема\nзаметки кофе\nстраница живой мир</string>
+    <string name="console_shortcuts">помощь|погода|таймер |задача |заметка |страница |открой |настройки |история|алиас</string>
+    <string name="console_welcome">Phosphor · история %1$s\n\n&gt; 12500 * 0.87\n&gt; страница сводка\n&gt; погода завтра\n\nНажмите «помощь», затем ↵ для списка команд.</string>
+    <string name="console_help">Команды работают на русском и английском. Нажмите подсказку, измените текст и нажмите ↵.\n\nПРИЛОЖЕНИЯ И СТРАНИЦЫ\nзапусти Telegram · tg · открой Камера\nнайди приложение почта · поиск кофе\nстраница · страница сводка · страница живой мир\nнастройки · настройки тема\n\nЗАДАЧИ И ЗАМЕТКИ\nзадача купить кофе · заметка поезд в 8\nзадачи кофе · заметки поезд\nзадачи · заметки → открыть страницу\nтаймер 15м · таймер 1ч 20м → Часы\n\nРАСЧЁТЫ И ВРЕМЯ\n12500 * 0,87 · (24 + 6) / 3\n10 км в мили · 72 F в C\n90 мин в часы · 2 кг в фунты\nвремя Токио · 15:00 МСК в UTC\nЗоны IANA: время Europe/Paris\n\nВАЛЮТА\nкурсы обновить → загрузить курсы ЦБ с cbr-xml-daily.ru\nкурсы · курс EUR · 100 USD в руб\nПересчёт по сохранённому курсу. Сумма не передаётся.\n\nПОГОДА\nпогода · погода завтра → из памяти\nпогода Самара, РФ завтра → отправить в Open-Meteo название города и его общедоступные координаты. Ваш город не изменится.\n\nПСЕВДОНИМЫ\nалиас утро = страница сводка\nутро · алиас · удалить-алиас утро\nПсевдонимы сохраняются на устройстве.\n\nИСТОРИЯ\nистория вкл · история · история очистить\nистория выкл → выключить и стереть историю\nочистить → очистить экран · выход → закрыть\n\nEnglish commands: help · task buy coffee · timer 15m · rates update · weather Samara tomorrow</string>
+    <string name="console_too_long">Введите не более %1$d символов.</string>
+    <string name="console_invalid">Введите одну команду. Примеры: помощь.</string>
+    <string name="console_task_added">[OK] задача добавлена</string>
+    <string name="console_note_added">[OK] заметка добавлена</string>
+    <string name="console_no_matches">Ничего не найдено. Примеры: помощь.</string>
+    <string name="console_find_hint">поиск кофе · найди приложение почта · задачи кофе · заметки кофе</string>
+    <string name="console_page_result">↗ страница · %1$s</string>
+    <string name="console_settings_result">↗ настройки · %1$s</string>
+    <string name="console_narrow">Есть ещё совпадения. Уточните запрос.</string>
+    <string name="console_timer_hint">таймер 15м · таймер 1ч 30м · от 1 секунды до 24 часов</string>
+    <string name="console_conversion_hint">Проверьте единицы: 10 км в мили · 90 мин в часы · 100 USD в руб</string>
+    <string name="console_time_hint">Проверьте время и пояс: 15:00 МСК в UTC · время Asia/Tokyo</string>
+    <string name="console_history_cleared">История очищена.</string>
+    <string name="console_history_state">История на устройстве: %1$s · последние %2$d команд, включая личный текст</string>
+    <string name="console_history_hint">история вкл · история очистить · история выкл</string>
+    <string name="console_alias_hint">алиас утро = страница сводка · удалить-алиас утро\nИспользуйте новое слово от 1 до 24 символов. Сохраняется на устройстве.</string>
+    <string name="console_alias_limit">Максимум псевдонимов: %1$d. Удалите один командой «удалить-алиас».</string>
+    <string name="console_alias_removed">Псевдоним удалён: %1$s</string>
+    <string name="console_alias_saved">Псевдоним сохранён: %1$s</string>
+    <string name="console_rate_missing">В сохранённой таблице ЦБ нет такой валюты.</string>
+    <string name="console_rates_source">ЦБ РФ · %1$s · cbr-xml-daily.ru</string>
+    <string name="console_rates_empty">Нет сохранённых курсов. Нажмите, чтобы ввести «курсы обновить» и загрузить таблицу ЦБ с cbr-xml-daily.ru.</string>
+    <string name="console_rates_update">курсы обновить</string>
+    <string name="console_rates_error">Не удалось обновить курсы. Сохранённые данные не изменились.</string>
+    <string name="console_weather_hint">погода завтра · погода Самара, РФ завтра</string>
+    <string name="console_mph">%1$d миль/ч</string>
+    <string name="console_mps">%1$d м/с</string>
+    <string name="console_wind">ветер %1$s</string>
+    <string name="console_wind_max">ветер до %1$s</string>
+    <string name="console_busy">Запрос уже идёт. Команда «очистить» отменит его.</string>
+</resources>

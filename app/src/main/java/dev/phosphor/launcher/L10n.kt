@@ -73,6 +73,9 @@ object L10n {
         "cat" -> text(R.string.page_cat)
         "aquarium" -> text(R.string.page_aquarium)
         "satellites" -> text(R.string.page_satellites)
+        "living" -> text(R.string.page_living)
+        "briefing" -> text(R.string.page_briefing)
+        "console" -> text(R.string.page_console)
         else -> key
     }
     fun actionName(key: String): String = when (key) {
@@ -96,6 +99,7 @@ object L10n {
         "hotspot", "tethering" -> text(R.string.action_hotspot)
         "search", "browser", "web" -> text(R.string.action_search)
         "voicenote", "voice note", "voice_note" -> text(R.string.action_voicenote)
+        "console", "briefing", "living" -> pageName(key)
         else -> key
     }
     fun valueName(key: String): String = when (key) {
@@ -143,7 +147,7 @@ object L10n {
         "day" -> text(R.string.value_day)
         "year" -> text(R.string.value_year)
         "weather" -> text(R.string.value_weather)
-        else -> key
+        else -> ThemePacks.paletteName(key) ?: key
     }
 }
 

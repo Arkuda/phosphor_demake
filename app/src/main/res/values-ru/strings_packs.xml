@@ -1,0 +1,29 @@
+<resources>
+    <string name="living_backdrop">мир на фоне страниц</string>
+    <string name="living_origin">начало панорамы · %1$s</string>
+    <string name="packs_title">студия тем</string>
+    <string name="packs_current">текущее оформление</string>
+    <string name="packs_import">открыть .phosphor-theme</string>
+    <string name="packs_export">экспорт в .phosphor-theme</string>
+    <string name="packs_invalid">Не удалось открыть тему. Проверьте формат и версию файла.</string>
+    <string name="packs_export_failed">Не удалось записать тему</string>
+    <string name="packs_exported">Тема записана</string>
+    <string name="packs_saved">мои темы</string>
+    <string name="packs_factory">коллекция Phosphor</string>
+    <string name="packs_name">название темы</string>
+    <string name="packs_full">Сохранено 64 темы. Удалите ненужную тему перед добавлением.</string>
+    <string name="packs_bad_name">Введите название до 48 знаков без переносов строк</string>
+    <string name="packs_added">Сохранено: %1$s</string>
+    <string name="packs_save_copy">сохранить копию</string>
+    <string name="packs_add">добавить в мои темы</string>
+    <string name="packs_apply">применить оформление</string>
+    <string name="packs_update">сохранить изменения</string>
+    <string name="packs_delete">удалить тему</string>
+    <string name="packs_sounds">звуки интерфейса</string>
+    <string name="packs_cue">звук нажатия</string>
+    <string name="packs_click">щелчок</string>
+    <string name="packs_key">клавиша</string>
+    <string name="packs_dial">переход</string>
+    <string name="packs_step">ввод</string>
+    <string name="launcher_privacy">Сводка дня составляется на устройстве. В командной строке запрос погоды по городу отправляет в Open-Meteo его название и координаты, но не ваше местоположение. Обновление курсов загружает общий справочник с cbr-xml-daily.ru без передачи суммы. История команд отключена по умолчанию. История и псевдонимы не попадают в переносную копию.</string>
+</resources>

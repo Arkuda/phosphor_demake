@@ -18,7 +18,18 @@ data class Ink(
     val bright: Int,
     val warn: Int,
     val print: Boolean = false
-)
+) {
+    internal val trim = when (name) {
+        "soviet_86", "paper_terminal" -> Trim.PRINT
+        "nostromo", "blackbox" -> Trim.HULL
+        "submarine", "deep_space" -> Trim.SCOPE
+        "numitron", "radio_shack" -> Trim.DIAL
+        "arctic_base", "tokyo_2099" -> Trim.RAIL
+        else -> Trim.CLASSIC
+    }
+}
+
+internal enum class Trim { CLASSIC, PRINT, HULL, SCOPE, DIAL, RAIL }
 
 object Inks {
     private fun opaque(rgb: Int) = rgb or (0xff shl 24)
@@ -46,7 +57,17 @@ object Inks {
         ink("polar_night", 0x030d20, 0x102942, 0x396581, 0x91b6d2, 0xc3e6ff, 0x53f4ca, 0xf1fbff, 0xff9580),
         ink("soviet_winter", 0x10171e, 0x24323b, 0x566873, 0xa2b9c3, 0xe4ddca, 0xffae49, 0xffe6af, 0xff7661),
         ink("fir_tree", 0x031c16, 0x10392c, 0x39765b, 0x92c9a7, 0xd2f3d9, 0xffd568, 0xfffae1, 0xff766a),
-        ink("midnight_eve", 0x24130f, 0x44221a, 0x89503c, 0xd2a88a, 0xf6daba, 0xffb358, 0xffefd1, 0xff796a)
+        ink("midnight_eve", 0x24130f, 0x44221a, 0x89503c, 0xd2a88a, 0xf6daba, 0xffb358, 0xffefd1, 0xff796a),
+        ink("soviet_86", 0x0d140c, 0x18251a, 0x537658, 0x91b69a, 0xcdf9bd, 0xe9dc80, 0xf8ffda, 0xff8e75),
+        ink("nostromo", 0x0b1213, 0x182728, 0x4d7673, 0x97b2ae, 0xbfeae1, 0xf5c268, 0xeafff5, 0xff7961),
+        ink("submarine", 0x100405, 0x26090c, 0x943236, 0xd58475, 0xffb3a5, 0xff6048, 0xffe6c1, 0xffbf43),
+        ink("numitron", 0x160d08, 0x29170a, 0x885631, 0xd0a47c, 0xffbb83, 0xff892e, 0xffdaae, 0xff7466),
+        ink("arctic_base", 0x061625, 0x102d44, 0x3e708f, 0x99bcd1, 0xc6f3ff, 0x72dbfe, 0xf1fcff, 0xff9a62),
+        ink("blackbox", 0x181916, 0x27291f, 0x8a6e43, 0xc3b192, 0xf7dfb4, 0xff9942, 0xfffaeb, 0xff6c4a),
+        ink("radio_shack", 0x201710, 0x34251a, 0x8b6646, 0xc6ad8f, 0xf4dfbb, 0x70e2ae, 0xfff7ce, 0xff8b6a),
+        ink("tokyo_2099", 0x100920, 0x241535, 0x7842a2, 0xbb9fe0, 0x69edff, 0xff6ab3, 0xffeefe, 0xff986f),
+        ink("paper_terminal", 0xece9df, 0xddd9cb, 0x827d72, 0x5b5750, 0x26221b, 0x872b1a, 0x090806, 0xb11512, print = true),
+        ink("deep_space", 0x050614, 0x111730, 0x465481, 0x95a3d8, 0xbfcaff, 0x9de8d6, 0xfafaff, 0xff847e)
     )
     fun get(name: String?) = all.firstOrNull { it.name == name } ?: all[0]
 }
@@ -58,7 +79,10 @@ class TerminalUi(val canvas: Canvas, val ink: Ink, val width: Float, val height:
     val targets = ArrayList<TouchTarget>()
     internal val accessText = ArrayList<TerminalText>()
     internal var weatherRasterBounds: RectF? = null
-    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.MONOSPACE }
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        typeface = Typeface.MONOSPACE
+        isFakeBoldText = ink.trim == Trim.PRINT || ink.trim == Trim.HULL
+    }
     private val shape = Paint(Paint.ANTI_ALIAS_FLAG)
     fun text(value: String, x: Float, y: Float, size: Float = 20f, color: Int = ink.fg, maxWidth: Float = Float.MAX_VALUE) {
         paint.textSize = size * fontScale
@@ -86,10 +110,7 @@ class TerminalUi(val canvas: Canvas, val ink: Ink, val width: Float, val height:
     fun line(x1: Float,y1: Float,x2: Float,y2: Float,color: Int=ink.border,stroke:Float=1f) { shape.color=color;shape.style=Paint.Style.STROKE;shape.strokeWidth=stroke;canvas.drawLine(x1,y1,x2,y2,shape);shape.style=Paint.Style.FILL }
     fun dot(x: Float,y:Float,r:Float=1.2f,color:Int=ink.fg) { shape.color=color;shape.style=Paint.Style.FILL;canvas.drawCircle(x,y,r,shape) }
     fun panel(title: String,x:Float,y:Float,w:Float,h:Float,right:String="",titleSize:Float=20f) {
-        if(frames){
-            shape.style=Paint.Style.STROKE;shape.color=ink.border;shape.strokeWidth=.9f
-            canvas.drawRoundRect(x,y+9,w+x,y+h,4f,4f,shape);shape.style=Paint.Style.FILL
-        }
+        if (frames && h > 9f) bezel(x, y + 9f, w, h - 9f)
         if (lines == "bare") return
         val leftEdge = x + 28f
         val rightEdge = x + w - 20f
@@ -106,6 +127,55 @@ class TerminalUi(val canvas: Canvas, val ink: Ink, val width: Float, val height:
         if (showRight) {
             val rightRoom = available - titleWidth - if (titleWidth > 0f) gap else 0f
             panelCaption(right, rightEdge, y, rightRoom, 18f, trailing = true)
+        }
+    }
+
+    private fun bezel(x: Float, y: Float, w: Float, h: Float) {
+        val right = x+w
+        val base = y+h
+        val inset = min(9f, min(w,h)/4f)
+        when (ink.trim) {
+            Trim.HULL -> {
+                line(x+inset, y, right, y)
+                line(right, y, right, base-inset)
+                line(right, base-inset, right-inset, base, ink.accent, 2f)
+                line(right-inset, base, x, base)
+                line(x, base, x, y+inset)
+                line(x, y+inset, x+inset, y, ink.accent, 2f)
+            }
+            Trim.SCOPE -> {
+                for (i in 0..3) {
+                    val left = i % 2 == 0
+                    val top = i < 2
+                    val a = if (left) x else right
+                    val b = if (top) y else base
+                    line(a, b, a + if (left) inset*2 else -inset*2, b, ink.accent, 1.5f)
+                    line(a, b, a, b + if (top) inset*2 else -inset*2, ink.border, 1.5f)
+                }
+                line(x, y+h/2, x+inset/2, y+h/2)
+                line(right-inset/2, y+h/2, right, y+h/2)
+            }
+            Trim.PRINT -> {
+                line(x, y, right, y, ink.fg, 1.6f)
+                line(x, base-3, right, base-3)
+                line(x, base, right, base, ink.fg)
+            }
+            Trim.RAIL -> {
+                line(x, y, x, base, ink.accent, 2f)
+                line(x, y, right, y)
+                line(right, y, right, base, ink.border)
+                line(x, base, right, base)
+                rect(right-20, base-2, 20f, 2f, ink.accent)
+            }
+            Trim.DIAL, Trim.CLASSIC -> {
+                val r = if (ink.trim == Trim.DIAL) 13f else 4f
+                shape.style=Paint.Style.STROKE;shape.color=ink.border;shape.strokeWidth=.9f
+                canvas.drawRoundRect(x,y,right,base,r,r,shape);shape.style=Paint.Style.FILL
+                if (ink.trim == Trim.DIAL) for (i in -4..4) {
+                    val dx = x+w/2+i*inset*.65f
+                    line(dx,base,dx,base-if (i == 0) 6f else 3f,if (i == 0) ink.accent else ink.border)
+                }
+            }
         }
     }
 
@@ -127,7 +197,11 @@ class TerminalUi(val canvas: Canvas, val ink: Ink, val width: Float, val height:
     var recordHits=true
     fun hit(label:String,x:Float,y:Float,w:Float,h:Float,hold:(()->Unit)?=null,click:()->Unit) { if(recordHits)targets.add(TouchTarget(RectF(x,y,x+w,y+h),label,click,hold)) }
     fun button(label:String,x:Float,y:Float,w:Float,h:Float=40f,click:()->Unit) {
-        rect(x, y, w, h, ink.faint)
+        if (ink.trim == Trim.DIAL) {
+            shape.color = ink.faint
+            canvas.drawRoundRect(x,y,x+w,y+h,h*.4f,h*.4f,shape)
+        } else rect(x, y, w, h, ink.faint)
+        if (ink.trim != Trim.CLASSIC) bezel(x+1, y+1, w-2, h-2)
         paint.textSize = 19f * fontScale
         val padding = 6f
         val visible = fitLabel(label, w - 2f * padding)

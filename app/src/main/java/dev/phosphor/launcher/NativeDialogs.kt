@@ -57,8 +57,16 @@ internal object NativeDialogs {
     /** Terminal-frame button background: dim outline, lights up to the accent while pressed. */
     fun buttonFrame(ink: Ink, context: Context): StateListDrawable {
         fun frame(color: Int): GradientDrawable = GradientDrawable().apply {
-            setColor(Color.TRANSPARENT)
-            setStroke(dp(context, 1), color)
+            setColor(if (ink.trim == Trim.CLASSIC) Color.TRANSPARENT else ink.faint)
+            setStroke(dp(context, if (ink.trim == Trim.PRINT) 2 else 1), color)
+            when (ink.trim) {
+                Trim.DIAL -> cornerRadius = dp(context, 16).toFloat()
+                Trim.HULL -> {
+                    val r = dp(context, 10).toFloat()
+                    cornerRadii = floatArrayOf(r,r,0f,0f,r,r,0f,0f)
+                }
+                else -> Unit
+            }
         }
         return StateListDrawable().apply {
             addState(intArrayOf(android.R.attr.state_pressed), frame(ink.accent))

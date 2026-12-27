@@ -22,10 +22,10 @@ import android.widget.TextView
  * path, and any watched preference change rebuilds the open panel in place
  * (language, theme and text size changes redraw immediately).
  */
-class SettingsMenu(private val host: MainActivity, openWeather: Boolean) {
+class SettingsMenu(private val host: MainActivity, initialSection: String) {
 
     private val prefs = host.prefs
-    private val path = mutableListOf(if (openWeather) WEATHER else ROOT)
+    private val path = mutableListOf(initialSection)
     private var weatherDraft = WeatherArtStyle.fromKey(prefs.getString("weather_art", null))
     private val scrolls = HashMap<String, Int>()
     private val backupSelection = linkedSetOf(
@@ -43,6 +43,7 @@ class SettingsMenu(private val host: MainActivity, openWeather: Boolean) {
         val WATCHED = setOf(
             "language", "theme", "textSize", "ambience", "crt", "frames", "lines",
             "winterSnow", "winterFrost", "winterLight",
+            "worldBackdrop", "worldSector", "lockWorld", "themeSounds", "themeCue", ThemePacks.LIBRARY,
             "clock24", "clockFont", "units", "pageAnimation", "pages", "quick", "ascii_piece",
             "weather_art", "weather_city", "weather_enabled",
             "lockTheme", "lockClock", "lockWeather", "lockBattery", "lockEvent",
@@ -119,6 +120,7 @@ class SettingsMenu(private val host: MainActivity, openWeather: Boolean) {
         "language" -> L10n.text(R.string.menus_language)
         "home" -> L10n.text(R.string.menus_home)
         "appearance" -> L10n.text(R.string.menus_appearance)
+        "packs" -> L10n.text(R.string.packs_title)
         WEATHER -> L10n.text(R.string.menus_weather_location)
         WEATHER_STYLE -> L10n.text(R.string.menus_ascii_weather)
         "lock" -> L10n.text(R.string.menus_lock_screen)
@@ -172,6 +174,9 @@ class SettingsMenu(private val host: MainActivity, openWeather: Boolean) {
                 row(col, ink, Row("backup", L10n.text(R.string.menus_backup), navigates = true) { goTo("backup") })
                 row(col, ink, Row("system", L10n.text(R.string.menus_system), navigates = true) { goTo("system") })
                 caption(col, ink, L10n.text(R.string.menus_open))
+                row(col, ink, Row("console", L10n.pageName("console"), navigates = true) { host.openConsole() })
+                row(col, ink, Row("briefing", L10n.pageName("briefing"), navigates = true) { host.openPage("briefing") })
+                row(col, ink, Row("living", L10n.pageName("living"), navigates = true) { host.openPage("living") })
                 row(col, ink, Row("favorites", L10n.text(R.string.page_favorites), navigates = true) { host.openFavorites() })
                 row(col, ink, Row("agenda", L10n.text(R.string.menus_calendar_events), navigates = true) { host.openAgenda() })
             }
@@ -205,26 +210,38 @@ class SettingsMenu(private val host: MainActivity, openWeather: Boolean) {
                     host.startLayoutImport()
                 })
             }
+            "packs" -> {
+                val studio = host.themeStudio
+                row(col, ink, Row("current", L10n.text(R.string.packs_current), navigates = true) { studio.current() })
+                row(col, ink, Row("import", L10n.text(R.string.packs_import)) { studio.importFile() })
+                val custom = ThemePacks.saved(prefs)
+                if (custom.isNotEmpty()) caption(col, ink, L10n.text(R.string.packs_saved))
+                for (pack in custom) {
+                    row(col, ink, Row("user_${pack.name}", pack.name, navigates = true) { studio.preview(pack, saved = true) })
+                }
+                caption(col, ink, L10n.text(R.string.packs_factory))
+                for (pack in ThemePacks.presets) {
+                    row(col, ink, Row(pack.name, pack.name, pack.weather.label) { studio.preview(pack) })
+                }
+            }
             "appearance" -> {
                 row(col, ink, Row("theme", L10n.text(R.string.menus_theme), L10n.valueName(prefs.getString("theme", "phosphor")!!)) { chooseTheme() })
-                if (WinterAtmosphere.active(ink)) {
-                    val levels = listOf(R.string.common_off, R.string.menus_winter_low,
-                        R.string.menus_winter_mid, R.string.menus_winter_high).map { L10n.text(it) }
-                    fun effect(key: String, label: Int) {
-                        val title = L10n.text(label)
-                        row(col, ink, Row(key, title, levels[prefs.getInt(key, 2)]) {
-                            host.choose(title, levels) { prefs.edit().putInt(key, it).apply() }
-                        })
+                row(col, ink, Row("packs", L10n.text(R.string.packs_title), navigates = true) { goTo("packs") })
+                row(col, ink, Row("worldBackdrop", L10n.text(R.string.living_backdrop), L10n.onOff(prefs.getBoolean("worldBackdrop", false))) { toggle("worldBackdrop", false) })
+                row(col, ink, Row("themeSounds", L10n.text(R.string.packs_sounds), L10n.onOff(prefs.getBoolean("themeSounds", false))) { toggle("themeSounds", false) })
+                if (!prefs.getBoolean("worldBackdrop", false)) {
+                    if (WinterAtmosphere.active(ink)) {
+                        val levels = listOf(R.string.common_off, R.string.menus_winter_low,
+                            R.string.menus_winter_mid, R.string.menus_winter_high).map { L10n.text(it) }
+                        for ((key, label) in WinterAtmosphere.controls(ink)) {
+                            val title = L10n.text(label)
+                            row(col, ink, Row(key, title, levels[prefs.getInt(key, 2)]) {
+                                host.choose(title, levels) { prefs.edit().putInt(key, it).apply() }
+                            })
+                        }
+                    } else {
+                        row(col, ink, Row("ambience", L10n.text(R.string.menus_ambience), L10n.valueName(prefs.getString("ambience", "rain")!!)) { chooseAmbience() })
                     }
-                    effect("winterSnow", R.string.value_snow)
-                    effect("winterFrost", if (ink.name == "midnight_eve") R.string.menus_carpet else R.string.menus_frost)
-                    effect("winterLight", when (ink.name) {
-                        "polar_night" -> R.string.menus_aurora
-                        "soviet_winter" -> R.string.menus_lamps
-                        else -> R.string.menus_garland
-                    })
-                } else {
-                    row(col, ink, Row("ambience", L10n.text(R.string.menus_ambience), L10n.valueName(prefs.getString("ambience", "rain")!!)) { chooseAmbience() })
                 }
                 row(col, ink, Row("crt", L10n.text(R.string.menus_crt), L10n.onOff(prefs.getBoolean("crt", true))) { toggle("crt", true) })
                 row(col, ink, Row("frames", L10n.text(R.string.menus_frames), L10n.onOff(prefs.getBoolean("frames", true))) { toggle("frames", true) })
@@ -259,6 +276,7 @@ class SettingsMenu(private val host: MainActivity, openWeather: Boolean) {
             }
             "lock" -> {
                 row(col, ink, Row("wallpaper", L10n.text(R.string.menus_set_wallpaper)) { setWallpaper() })
+                row(col, ink, Row("lockWorld", L10n.pageName("living"), L10n.onOff(prefs.getBoolean("lockWorld", false))) { toggle("lockWorld", false) })
                 row(col, ink, Row("theme", L10n.text(R.string.menus_lock_theme), L10n.valueName(prefs.getString("lockTheme", "match")!!)) { chooseLockTheme() })
                 row(col, ink, Row("clock", L10n.text(R.string.menus_clock), L10n.onOff(prefs.getBoolean("lockClock", true))) { toggle("lockClock", true) })
                 row(col, ink, Row("weather", L10n.text(R.string.page_weather), L10n.onOff(prefs.getBoolean("lockWeather", true))) { toggle("lockWeather", true) })
@@ -525,6 +543,7 @@ class SettingsMenu(private val host: MainActivity, openWeather: Boolean) {
     private fun showAbout() {
         val ink = Inks.get(prefs.getString("theme", "phosphor"))
         TerminalOverlay.message(host, ink, L10n.text(R.string.menus_about_title),
-            L10n.text(R.string.menus_about_body), L10n.text(R.string.common_close), null)
+            L10n.text(R.string.menus_about_body) + "\n\n" + L10n.text(R.string.launcher_privacy),
+            L10n.text(R.string.common_close), null)
     }
 }

@@ -1,0 +1,7 @@
+<resources>
+    <string name="page_living">Живой мир</string>
+    <string name="living_station">Станция</string>
+    <string name="living_forest">Лес</string>
+    <string name="living_lake">Озеро</string>
+    <string name="living_city">Город</string>
+</resources>

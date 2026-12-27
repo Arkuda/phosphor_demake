@@ -1,0 +1,7 @@
+<resources>
+    <string name="page_living">Living world</string>
+    <string name="living_station">Station</string>
+    <string name="living_forest">Forest</string>
+    <string name="living_lake">Lake</string>
+    <string name="living_city">City</string>
+</resources>

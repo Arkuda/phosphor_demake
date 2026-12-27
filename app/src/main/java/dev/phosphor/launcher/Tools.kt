@@ -180,13 +180,20 @@ class Tools(private val host: LauncherHost) {
             }
         }
     }
+    internal fun addTask(text: String) {
+        if (text.isBlank()) return
+        tasks.add(Task(UUID.randomUUID().toString(), text.trim(), false))
+        saveTasks()
+    }
     private fun editTask(task: Task?) {
         host.input(t(if (task == null) R.string.tools_add_task else R.string.tools_edit_task), task?.text ?: "") { value ->
             val text = value.trim()
             if (text.isEmpty()) { host.toast(t(R.string.tools_task_empty)); return@input }
-            if (task == null) tasks.add(Task(UUID.randomUUID().toString(), text, false))
-            else { val i = tasks.indexOfFirst { it.id == task.id }; if (i >= 0) tasks[i] = tasks[i].copy(text = text) }
-            saveTasks()
+            if (task == null) addTask(text)
+            else {
+                val i = tasks.indexOfFirst { it.id == task.id }
+                if (i >= 0) { tasks[i] = tasks[i].copy(text = text); saveTasks() }
+            }
         }
     }
     private fun pomodoro(u: TerminalUi, x: Float, y: Float, w: Float, h: Float) {

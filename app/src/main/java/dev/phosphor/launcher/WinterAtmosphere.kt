@@ -11,17 +11,27 @@ internal object WinterAtmosphere {
         else -> false
     }
 
+    fun controls(ink: Ink) = listOf(
+        "winterSnow" to R.string.value_snow,
+        "winterFrost" to if (ink.name == "midnight_eve") R.string.menus_carpet else R.string.menus_frost,
+        "winterLight" to when (ink.name) {
+            "polar_night" -> R.string.menus_aurora
+            "soviet_winter" -> R.string.menus_lamps
+            else -> R.string.menus_garland
+        }
+    )
+
     fun moves(ink: Ink, prefs: SharedPreferences): Boolean =
         active(ink) && ValueAnimator.areAnimatorsEnabled() &&
             (prefs.getInt("winterSnow", 2) > 0 ||
                 (ink.name != "soviet_winter" && prefs.getInt("winterLight", 2) > 0))
 
-    fun draw(u: TerminalUi, prefs: SharedPreferences, saver: Boolean) {
+    fun draw(u: TerminalUi, prefs: SharedPreferences, saver: Boolean) =
+        draw(u, saver, prefs.getInt("winterLight", 2), prefs.getInt("winterFrost", 2), prefs.getInt("winterSnow", 2))
+
+    fun draw(u: TerminalUi, saver: Boolean, light: Int, frost: Int, snow: Int) {
         val polar = u.ink.name == "polar_night"
         val time = if (saver || !ValueAnimator.areAnimatorsEnabled()) 0f else u.time
-        val light = prefs.getInt("winterLight", 2)
-        val frost = prefs.getInt("winterFrost", 2)
-        val snow = prefs.getInt("winterSnow", 2)
         if (u.ink.name == "midnight_eve") {
             room(u, time, light, frost, snow)
             return

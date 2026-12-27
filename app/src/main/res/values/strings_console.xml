@@ -1,0 +1,41 @@
+<resources>
+    <string name="page_console">command line</string>
+    <string name="console_prompt">&gt; enter a command _</string>
+    <string name="console_hint">command</string>
+    <string name="console_run">Run command</string>
+    <string name="console_try">Tap an example to edit</string>
+    <string name="console_examples">help\n12500 * 0.87\nweather tomorrow\ntask buy coffee\ntimer 15m\npage briefing\napp tg\n100 USD to RUB\n15:00 MSK to UTC\nsettings theme\nnotes coffee\npage living</string>
+    <string name="console_shortcuts">help|weather|timer |task |note |page |app |settings |history|alias</string>
+    <string name="console_welcome">Phosphor · history %1$s\n\n&gt; 12500 * 0.87\n&gt; page briefing\n&gt; weather tomorrow\n\nTap help, then ↵ for commands.</string>
+    <string name="console_help">Enter a command in English or Russian. Tap a suggestion to edit, then ↵ to run.\n\nAPPS AND PAGES\napp Telegram · tg · open Camera\nfind app mail · find coffee\npage · page briefing · page living\nsettings · settings theme\n\nTASKS AND NOTES\ntask buy coffee · note train at 8\ntasks coffee · notes train\ntasks · notes → open the page\ntimer 15m · timer 1h 20m → Clock\n\nMATH AND TIME\n12500 * 0.87 · (24 + 6) / 3\n10 km to mi · 72 F to C\n90 min to h · 2 kg to lb\ntime Tokyo · 15:00 MSK to UTC\nIANA zones: time Europe/Paris\n\nCURRENCY\nrates update → download CBR rates from cbr-xml-daily.ru\nrates · rates EUR · 100 USD to RUB\nConversions use the saved date. No amount is sent.\n\nWEATHER\nweather · weather tomorrow → local cache\nweather Samara, RU tomorrow → send only the city and its public coordinates to Open-Meteo. Your home city stays unchanged.\n\nSHORTCUTS\nalias day = page briefing\nday · alias · unalias day\nAliases are stored on this device.\n\nHISTORY\nhistory on · history · history clear\nhistory off → stop saving and erase history\nclear → clear screen · exit → close\n\nРусские команды: помощь · задача купить кофе · таймер 15м · курсы обновить · погода Самара завтра</string>
+    <string name="console_too_long">Use at most %1$d characters.</string>
+    <string name="console_invalid">Enter a single command. Try help.</string>
+    <string name="console_task_added">[OK] task added</string>
+    <string name="console_note_added">[OK] note added</string>
+    <string name="console_no_matches">No matches. Try help for examples.</string>
+    <string name="console_find_hint">find coffee · find app mail · tasks coffee · notes coffee</string>
+    <string name="console_page_result">↗ page · %1$s</string>
+    <string name="console_settings_result">↗ settings · %1$s</string>
+    <string name="console_narrow">More matches. Type a longer search.</string>
+    <string name="console_timer_hint">timer 15m · timer 1h 30m · 1 second to 24 hours</string>
+    <string name="console_conversion_hint">Check the units: 10 km to mi · 90 min to h · 100 USD to RUB</string>
+    <string name="console_time_hint">Check the time and zone: 15:00 MSK to UTC · time Asia/Tokyo</string>
+    <string name="console_history_cleared">History cleared.</string>
+    <string name="console_history_state">Local history: %1$s · last %2$d commands, including personal text</string>
+    <string name="console_history_hint">history on · history clear · history off</string>
+    <string name="console_alias_hint">alias day = page briefing · unalias day\nUse a new word, 1–24 characters. Saved locally.</string>
+    <string name="console_alias_limit">Limit: %1$d aliases. Remove one with unalias.</string>
+    <string name="console_alias_removed">Removed alias: %1$s</string>
+    <string name="console_alias_saved">Saved alias: %1$s</string>
+    <string name="console_rate_missing">Currency missing from the saved CBR rates.</string>
+    <string name="console_rates_source">CBR · %1$s · cbr-xml-daily.ru</string>
+    <string name="console_rates_empty">No rates saved. Tap to enter “rates update” and download the CBR table from cbr-xml-daily.ru.</string>
+    <string name="console_rates_update">rates update</string>
+    <string name="console_rates_error">Cannot update rates. Saved data unchanged.</string>
+    <string name="console_weather_hint">weather tomorrow · weather Samara, RU tomorrow</string>
+    <string name="console_mph">%1$d mph</string>
+    <string name="console_mps">%1$d m/s</string>
+    <string name="console_wind">wind %1$s</string>
+    <string name="console_wind_max">wind up to %1$s</string>
+    <string name="console_busy">Request in progress. Type clear to cancel it.</string>
+</resources>

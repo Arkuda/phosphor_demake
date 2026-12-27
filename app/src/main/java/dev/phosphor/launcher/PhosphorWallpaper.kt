@@ -22,6 +22,7 @@ class PhosphorWallpaper:WallpaperService() {
         // Snapshots are consumed by the capped frame loop, not rendered for each sensor callback.
         private val device=DeviceRepository(this@PhosphorWallpaper){}
         private val crtEffect=CrtEffect()
+        private val world by lazy { LivingWorld() }
         private val clock24Format=DateTimeFormatter.ofPattern("HH:mm")
         private val clock12Format=DateTimeFormatter.ofPattern("hh:mm")
         private var dateLocale=L10n.locale
@@ -33,7 +34,7 @@ class PhosphorWallpaper:WallpaperService() {
                 val saver = getSystemService(PowerManager::class.java).isPowerSaveMode
                 draw(ink, saver)
                 val delay = when {
-                    !saver && WinterAtmosphere.moves(ink, prefs) -> 100L
+                    !saver && (prefs.getBoolean("lockWorld", false) || WinterAtmosphere.moves(ink, prefs)) -> 100L
                     saver && !prefs.getBoolean("lockClock", true) -> 1000L
                     else -> 500L
                 }
@@ -75,7 +76,10 @@ class PhosphorWallpaper:WallpaperService() {
             try{
                 canvas.drawColor(ink.bg);val scale=canvas.width/540f;canvas.scale(scale,scale);val h=canvas.height/scale
                 val u=TerminalUi(canvas,ink,540f,h,SystemClock.uptimeMillis()/1000f,frames=prefs.getBoolean("frames",true),lines=prefs.getString("lines","full") ?: "full")
-                if(WinterAtmosphere.active(ink)) WinterAtmosphere.draw(u,prefs,saver)
+                if (prefs.getBoolean("lockWorld", false)) {
+                    world.draw(u, 0f, 0f, 540f, h, prefs.getInt("worldSector", 0).toFloat(), device.weather, saver)
+                    u.rect(0f, 0f, 540f, h, TerminalUi.withAlpha(ink.bg, if (ink.print) 205 else 132))
+                } else if(WinterAtmosphere.active(ink)) WinterAtmosphere.draw(u,prefs,saver)
                 // System clock and notifications own the top third; never pretend to replace them.
                 val now=LocalDateTime.now();val clockY=h*.44f
                 val lockStat=prefs.getString("lockStat","none")?:"none"

@@ -1,0 +1,29 @@
+<resources>
+    <string name="living_backdrop">world behind pages</string>
+    <string name="living_origin">panorama start · %1$s</string>
+    <string name="packs_title">theme studio</string>
+    <string name="packs_current">current look</string>
+    <string name="packs_import">open .phosphor-theme</string>
+    <string name="packs_export">export .phosphor-theme</string>
+    <string name="packs_invalid">Cannot open this theme. Check its format and version.</string>
+    <string name="packs_export_failed">Could not write theme</string>
+    <string name="packs_exported">Theme exported</string>
+    <string name="packs_saved">my themes</string>
+    <string name="packs_factory">Phosphor collection</string>
+    <string name="packs_name">theme name</string>
+    <string name="packs_full">64 themes saved. Remove an unused theme to add another.</string>
+    <string name="packs_bad_name">Enter up to 48 characters on one line</string>
+    <string name="packs_added">Saved: %1$s</string>
+    <string name="packs_save_copy">save a copy</string>
+    <string name="packs_add">add to my themes</string>
+    <string name="packs_apply">apply look</string>
+    <string name="packs_update">save changes</string>
+    <string name="packs_delete">remove theme</string>
+    <string name="packs_sounds">interface sounds</string>
+    <string name="packs_cue">tap sound</string>
+    <string name="packs_click">click</string>
+    <string name="packs_key">key</string>
+    <string name="packs_dial">navigation</string>
+    <string name="packs_step">return</string>
+    <string name="launcher_privacy">The briefing is built on device. A city lookup in the console sends the city name and city coordinates to Open-Meteo, never your device location. Refreshing rates downloads a public table from cbr-xml-daily.ru without sending amounts. Command history is off by default. History and aliases are excluded from portable backups.</string>
+</resources>

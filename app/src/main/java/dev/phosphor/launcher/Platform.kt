@@ -135,6 +135,7 @@ class DeviceRepository(context: Context, val onChange: () -> Unit) {
     val batteryHistory: List<BatterySample> get() = batterySamples
     private var networkLabel = R.string.platform_network_unavailable
     private var networkUnvalidated = false
+    internal val offline get() = networkUnvalidated || networkLabel == R.string.platform_network_offline
     val networkName: String get() {
         val label = L10n.text(networkLabel)
         return if (networkUnvalidated) L10n.text(R.string.platform_network_no_internet, label) else label
@@ -159,6 +160,8 @@ class DeviceRepository(context: Context, val onChange: () -> Unit) {
     var weatherRefreshing = false; private set
     var notifications: List<Notice> = emptyList(); private set
     var events: List<AgendaEvent> = emptyList(); private set
+    internal var calendarReady = false; private set
+    private var calendarRequest = 0
     var media: MediaState? = null; private set
 
     private fun setWeatherStatus(label: Int, argument: String? = null, cached: Boolean = false) {
@@ -480,12 +483,14 @@ class DeviceRepository(context: Context, val onChange: () -> Unit) {
 
     fun refreshCalendar() {
         if (!started) return
-        if (!allowed(Manifest.permission.READ_CALENDAR)) { events = emptyList(); onChange(); return }
+        val request = ++calendarRequest
+        calendarReady = false
         calendarJob?.cancel(true)
+        if (!allowed(Manifest.permission.READ_CALENDAR)) { events = emptyList(); onChange(); return }
         val epoch = generation
         calendarJob = executor?.submit {
             val result = ArrayList<AgendaEvent>()
-            runCatching {
+            val success = runCatching {
                 val start = LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
                 val uri = CalendarContract.Instances.CONTENT_URI.buildUpon().also {
                     ContentUris.appendId(it, start); ContentUris.appendId(it, start + 31 * DAY)
@@ -496,9 +501,15 @@ class DeviceRepository(context: Context, val onChange: () -> Unit) {
                     while (cursor.moveToNext() && result.size < 300 && !Thread.currentThread().isInterrupted) {
                         result.add(AgendaEvent(cursor.getLong(0), cursor.getString(1).orEmpty(), cursor.getLong(2), cursor.getLong(3), cursor.getInt(4) != 0))
                     }
+                    true
+                } ?: false
+            }.getOrDefault(false)
+            if (!Thread.currentThread().isInterrupted) publish(epoch) {
+                if (request == calendarRequest) {
+                    calendarReady = success
+                    events = if (success) result else emptyList()
                 }
-            }.onFailure { result.clear() }
-            if (!Thread.currentThread().isInterrupted) publish(epoch) { events = result }
+            }
         }
     }
 

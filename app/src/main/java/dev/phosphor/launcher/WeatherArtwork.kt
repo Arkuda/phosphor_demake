@@ -3,7 +3,7 @@ package dev.phosphor.launcher
 import android.graphics.Paint
 import kotlin.math.min
 
-enum class WeatherArtStyle(val key: String, private val labelResource: Int) {
+enum class WeatherArtStyle(val key: String, private val labelResource: Int, val sector: Int? = null) {
     LANDSCAPE("landscape", R.string.art_style_landscape),
     TERMINAL("terminal", R.string.art_style_terminal),
     POSTCARD("postcard", R.string.art_style_postcard),
@@ -13,9 +13,14 @@ enum class WeatherArtStyle(val key: String, private val labelResource: Int) {
     REEF("reef", R.string.art_style_reef),
     WINTER_FOREST("winter_forest", R.string.art_style_winter_forest),
     BAKED("baked", R.string.art_style_baked),
-    WINTER_STATION("winter_station", R.string.art_style_winter_station);
+    WINTER_STATION("winter_station", R.string.art_style_winter_station),
+    LIVING_STATION("living_station", R.string.living_station, 0),
+    LIVING_FOREST("living_forest", R.string.living_forest, 1),
+    LIVING_LAKE("living_lake", R.string.living_lake, 2),
+    LIVING_CITY("living_city", R.string.living_city, 3);
 
-    val label: String get() = L10n.text(labelResource)
+    val label: String get() = if (sector == null) L10n.text(labelResource)
+        else "${L10n.text(R.string.page_living)} · ${L10n.text(labelResource)}"
 
     companion object {
         private val byKey = entries.associateBy { it.key }
@@ -29,7 +34,8 @@ enum class WeatherArtStyle(val key: String, private val labelResource: Int) {
  * https://github.com/schachmat/wego (ISC), https://github.com/chubin/wttr.in (Apache-2.0).
  * These are local illustrations, not a radar feed or an additional weather provider.
  */
-object WeatherArtwork {
+internal class WeatherArtwork {
+    val world by lazy { LivingWorld() }
     private enum class Condition(private val captionResource: Int) {
         CLEAR(R.string.art_weather_clear), PARTLY(R.string.art_weather_partly), CLOUDY(R.string.art_weather_cloudy),
         FOG(R.string.art_weather_fog), DRIZZLE(R.string.art_weather_drizzle), RAIN(R.string.art_weather_rain),
@@ -111,8 +117,18 @@ object WeatherArtwork {
     private val dialThunder = Glyph("   /__ / ", "     /   ")
     private val dialUnknown = Glyph("   ??    ", "    ?    ", "    .    ")
 
-    fun draw(u: TerminalUi, x: Float, y: Float, w: Float, h: Float, weather: WeatherState?, style: WeatherArtStyle) {
+    fun draw(u: TerminalUi, x: Float, y: Float, w: Float, h: Float, weather: WeatherState?, style: WeatherArtStyle, saver: Boolean) {
         if (w <= 0f || h <= 0f) return
+        if (style.sector != null) {
+            // Frame the horizon and foreground together rather than flattening the portrait scene.
+            val height = (w * 1.15f).coerceIn(h, h * 2.25f)
+            val focus = if (style.sector == 2) .72f else .61f
+            val saved = u.canvas.save()
+            u.canvas.clipRect(x, y, x + w, y + h)
+            world.draw(u, x, y - (height - h) * focus, w, height, style.sector.toFloat(), weather, saver)
+            u.canvas.restoreToCount(saved)
+            return
+        }
         if (style == WeatherArtStyle.LANDSCAPE) {
             SkyRenderer.draw(u, x, y, w, h, weather)
             return
@@ -225,8 +241,7 @@ object WeatherArtwork {
                 val caption = condition.caption
                 text(u, caption, (23 - caption.length) / 2f, 10, cell, line, baseline, u.ink.fg)
             }
-            WeatherArtStyle.LANDSCAPE, WeatherArtStyle.FOREST_LAKE, WeatherArtStyle.FOREST_LAKE_TRUE_ASCII,
-            WeatherArtStyle.REEF, WeatherArtStyle.WINTER_FOREST, WeatherArtStyle.BAKED, WeatherArtStyle.WINTER_STATION -> Unit
+            else -> error("Scene $style must be rendered before the glyph layout")
         }
         c.restoreToCount(save)
     }

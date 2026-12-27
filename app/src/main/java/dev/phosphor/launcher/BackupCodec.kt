@@ -46,13 +46,14 @@ object BackupCodec {
         "dashboard", "weather", "inbox", "monitor", "zen", "art", "agenda", "media",
         "apps", "favorites", "today", "notes", "todo", "pomodoro", "calc", "world",
         "sky", "battery", "storage", "fetch", "donut", "fire", "life", "pipes",
-        "countdown", "progress", "binary", "fortune", "cat", "aquarium", "satellites")
+        "countdown", "progress", "binary", "fortune", "cat", "aquarium", "satellites",
+        "living", "briefing", "console")
 
     val quickActions = setOf(
         "torch", "wifi", "bluetooth", "sound", "do not disturb", "location",
         "battery saver", "settings", "internet", "alarm", "calendar", "camera",
         "calc", "notifications", "display", "volume", "airplane mode", "hotspot",
-        "search", "voicenote")
+        "search", "voicenote", "console", "briefing", "living")
 
     /** Component strings are kept verbatim; only shape is checked, never resolved. */
     fun componentOk(s: String): Boolean {
@@ -67,6 +68,12 @@ object BackupCodec {
     val fields: List<Field> = listOf(
         // Appearance: everything the launcher renders, no system wallpaper assignment.
         Field("theme", Section.APPEARANCE, Type.STRING, "phosphor", allowed = inks),
+        Field(ThemePacks.LIBRARY, Section.APPEARANCE, Type.STRING, "[]"),
+        Field("themeCue", Section.APPEARANCE, Type.STRING, "click", setOf("click", "key", "dial", "step")),
+        Field("themeSounds", Section.APPEARANCE, Type.BOOL, false),
+        Field("worldBackdrop", Section.APPEARANCE, Type.BOOL, false),
+        Field("worldSector", Section.APPEARANCE, Type.INT, 0, intRange = 0..3),
+        Field("lockWorld", Section.APPEARANCE, Type.BOOL, false),
         Field("ambience", Section.APPEARANCE, Type.STRING, "rain",
             setOf("off", "rain", "stars", "embers", "snow")),
         Field("winterSnow", Section.APPEARANCE, Type.INT, 2, intRange = 0..3),
@@ -280,7 +287,7 @@ object BackupCodec {
      * Type and range check for one stored value, without implicit conversions:
      * a JSON number is not a string, a string is not a boolean, and so on.
      */
-    private fun checkValue(f: Field, raw: Any?): String? {
+    internal fun checkValue(f: Field, raw: Any?): String? {
         return when (f.type) {
         Type.BOOL -> if (raw is Boolean) null else "type:${f.key}"
         Type.INT -> when {
@@ -290,6 +297,7 @@ object BackupCodec {
         }
         Type.STRING -> {
             val s = raw as? String ?: return "type:${f.key}"
+            if (f.key == ThemePacks.LIBRARY && ThemePacks.parseLibrary(s) == null) return "value:${f.key}"
             if (f.key == DashboardLibrary.KEY && DashboardLibrary.parse(s) == null) {
                 return "value:${f.key}"
             }

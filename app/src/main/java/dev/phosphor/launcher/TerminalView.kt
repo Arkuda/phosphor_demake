@@ -23,7 +23,13 @@ import kotlin.math.*
 
 class TerminalView(    internal val host:MainActivity):View(host) {
     var running=false
-        set(value){field=value;if(!value)gestures.cancel()}
+        set(value){
+            field=value
+            if(!value) {
+                gestures.cancel()
+                if(console.isInitialized()) console.value.close()
+            }
+        }
     var pageIndex=0
     var drawer=false
     var query=""
@@ -34,6 +40,10 @@ class TerminalView(    internal val host:MainActivity):View(host) {
         set(value){gestures.resetAppScroll(value)}
     private var transientPage:String?=null
     private val tools=Tools(host)
+    private val console = lazy { CommandConsole(host, tools) }
+    private val briefing by lazy { DayBriefing(host) }
+    private val world by lazy { WorldViewport(host) }
+    internal fun openConsole() = console.value.show()
     val editor=DashboardEditor(this)
     private val eyeCandy=EyeCandy()
     internal val tapX: Float get() = gestures.downX
@@ -74,7 +84,6 @@ class TerminalView(    internal val host:MainActivity):View(host) {
     private var matchingApps:List<AppEntry>?=null
     private var quickSource:String?=null
     private var quickCache:List<String> = emptyList()
-    private val rainGlyphs="01ｱｲｳｴｵ:<>".map { it.toString() }
     private var matches:List<AppEntry> = emptyList()
     init {
         isFocusable=true
@@ -124,6 +133,7 @@ class TerminalView(    internal val host:MainActivity):View(host) {
         gestures.cancel()
         tools.close()
         if(satellites.isInitialized()) satellites.value.close()
+        if(console.isInitialized()) console.value.close()
         if(editor.active)editor.close()
     }
     fun home(){host.finishPageTransition();transientPage=null;pageIndex=0;drawerScroll=0f;invalidate()}
@@ -153,10 +163,13 @@ class TerminalView(    internal val host:MainActivity):View(host) {
         val t=SystemClock.uptimeMillis()/1000f
         val font=when(host.prefs.getString("textSize","medium")){"small"->.9f;"large"->1.12f;"xl"->1.27f;else->1f}
         val u=TerminalUi(canvas,ink,540f,logicalHeight,t,font*systemFont,host.prefs.getBoolean("frames",true),host.prefs.getString("lines","full") ?: "full")
-        if(WinterAtmosphere.active(ink)) WinterAtmosphere.draw(u,host.prefs,host.device.saver)
-        else ambience(u)
         val pages=host.pages();pageIndex=pageIndex.coerceIn(0,pages.lastIndex)
         val page=if(drawer)"apps" else transientPage?:pages[pageIndex]
+        if (page != "living" && !editor.active) {
+            if (host.prefs.getBoolean("worldBackdrop", false)) world.background(u,pageIndex)
+            else if(WinterAtmosphere.active(ink)) WinterAtmosphere.draw(u,host.prefs,host.device.saver)
+            else drawAmbience(u, host.prefs.getString("ambience","rain"))
+        }
         gestures.beginFrame(scale,!editor.active&&(page=="apps"||page=="favorites"))
         host.art.beginFrame()
         if(editor.active)editor.draw(u) else drawPage(u,page)
@@ -196,6 +209,9 @@ class TerminalView(    internal val host:MainActivity):View(host) {
                 "cat"->cat.draw(u,16f,y,508f,h)
                 "aquarium"->aquarium.draw(u,16f,y,508f,h)
                 "satellites"->satellites.value.draw(u,16f,y,508f,h)
+                "living"->world.page(u,y,h,pageIndex)
+                "briefing"->briefing.draw(u,16f,y,508f,h)
+                "console"->console.value.draw(u,16f,y,508f,h)
                 "weather"->drawWeatherPage(u,y,h)
                 "inbox"->{clock(u,y,h*.19f);var top=y+h*.21f;val m=host.device.media;if(m!=null){media(u,16f,top,508f,135f);top+=149};log(u,16f,top,508f,y+h-top)}
                 "monitor"->{clock(u,y,h*.2f);system(u,16f,y+h*.23f,508f,h*.23f);net(u,16f,y+h*.48f,508f,h*.5f)}
@@ -244,7 +260,8 @@ class TerminalView(    internal val host:MainActivity):View(host) {
             u.text(battery,settingsEdge+3f,2f,detailSize,u.ink.fg,532f-settingsEdge)
         }else{
             u.text("◆ phosphor",10f,2f,titleSize,u.ink.fg,125f)
-            u.text("~/${L10n.pageName(page)}",139f,2f,titleSize,u.ink.dim,if(page=="dashboard")205f else 140f)
+            val caption = if (page == "console") ">_" else "~/${L10n.pageName(page)}"
+            u.text(caption,139f,2f,titleSize,u.ink.dim,if(page=="dashboard")205f else 140f)
             if(page!="dashboard")u.text(LocalTime.now().format(HEADER_TIME),286f,2f,detailSize,u.ink.fg,66f)
             u.text(d.networkName,359f,2f,detailSize,u.ink.dim,62f)
             u.bar(428f,headerHeight/2-3f,42f,6f,d.batteryLevel/100f,u.ink.fg)
@@ -315,7 +332,7 @@ class TerminalView(    internal val host:MainActivity):View(host) {
             u.text(L10n.text(R.string.term_art_settings_button),26f,y+h*.95f,17f,u.ink.accent,488f)
             u.hit(L10n.text(R.string.term_art_settings),16f,y+h*.88f,508f,h*.11f){host.artSettings()}
         } else {
-            WeatherArtwork.draw(u,16f,y+h*.45f,508f,h*.42f,host.device.weather,WeatherArtStyle.fromKey(host.prefs.getString("weather_art",null)))
+            host.weatherArtwork.draw(u,16f,y+h*.45f,508f,h*.42f,host.device.weather,WeatherArtStyle.fromKey(host.prefs.getString("weather_art",null)),host.device.saver)
             val weather=host.device.weather
             u.text(if(weather!=null)"${temp(weather.temperature)}° · ${SkyRenderer.description(weather.code)} · ${weather.city}" else L10n.text(R.string.term_weather_not_configured),26f,y+h*.91f,18f,u.ink.dim,488f)
             u.hit(L10n.text(R.string.term_configure_weather),16f,y+h*.43f,508f,h*.51f){host.weatherSettings()}
@@ -433,7 +450,7 @@ class TerminalView(    internal val host:MainActivity):View(host) {
         }
         val reef=style==WeatherArtStyle.REEF
         val darkScene=reef || style==WeatherArtStyle.WINTER_FOREST || style==WeatherArtStyle.WINTER_STATION
-        val full=style==WeatherArtStyle.FOREST_LAKE || style==WeatherArtStyle.FOREST_LAKE_TRUE_ASCII || darkScene || style==WeatherArtStyle.BAKED
+        val full=style.sector!=null || style==WeatherArtStyle.FOREST_LAKE || style==WeatherArtStyle.FOREST_LAKE_TRUE_ASCII || darkScene || style==WeatherArtStyle.BAKED
         val artworkScrim=if(darkScene)0 else 0x040a12
         val artworkInk=full && (!darkScene || u.ink.print)
         val fg=if(artworkInk)0xffe6efff.toInt() else u.ink.fg
@@ -443,11 +460,11 @@ class TerminalView(    internal val host:MainActivity):View(host) {
         if(full){
             val artHeight=max(1f,h-32)
             if(reef) ClownfishReefRenderer.draw(u,x+8,y+24,w-16,artHeight,weather,100f,if(weather==null)53f else 32f)
-            else WeatherArtwork.draw(u,x+8,y+24,w-16,artHeight,weather,style)
-            u.rect(x+8,y+24,w-16,100f,0x70000000 or artworkScrim)
+            else host.weatherArtwork.draw(u,x+8,y+24,w-16,artHeight,weather,style,host.device.saver)
+            u.rect(x+8,y+24,w-16,100f,if(style.sector!=null) 0x99040a12.toInt() else 0x70000000 or artworkScrim)
         }
         if(weather==null){
-            if(!full)WeatherArtwork.draw(u,x+8,y+76,w-16,max(1f,h-130),null,style)
+            if(!full)host.weatherArtwork.draw(u,x+8,y+76,w-16,max(1f,h-130),null,style,host.device.saver)
             if(full)u.rect(x+8,y+h-61,w-16,53f,0x80000000.toInt() or artworkScrim) else u.rect(x+9,y+26,w-18,46f,u.ink.bg)
             u.text(L10n.text(if(host.prefs.getString("weather_city","").isNullOrBlank())R.string.term_weather_not_configured else R.string.term_forecast_unavailable),x+16,y+29,20f,fg,w-32)
             u.text(host.device.weatherStatus,x+16,y+h-48,16f,dim,w-32)
@@ -469,7 +486,7 @@ class TerminalView(    internal val host:MainActivity):View(host) {
         val imperial=host.prefs.getString("units","c")=="f"
         val wind=(weather.wind*(if(imperial).621371 else 1.0)).roundToInt()
         u.text(L10n.text(if(imperial)R.string.term_weather_wind_miles else R.string.term_weather_wind_km,wind),if(full)x+235 else x+17,if(full)y+100 else y+135,18f,dim)
-        if(style!=WeatherArtStyle.LANDSCAPE&&!full)WeatherArtwork.draw(u,x+225,y+66,w-241,max(1f,h-116),weather,style)
+        if(style!=WeatherArtStyle.LANDSCAPE&&!full)host.weatherArtwork.draw(u,x+225,y+66,w-241,max(1f,h-116),weather,style,host.device.saver)
         for(i in 0..2){
             val date=weather.dailyDates.getOrNull(i)
             val day=try{LocalDate.parse(date).format(weekdayFormatter).lowercase(L10n.locale)}catch(e:Exception){"—"}
@@ -503,6 +520,10 @@ class TerminalView(    internal val host:MainActivity):View(host) {
         val right=x+w-12f
         val space=right-left
         if(room>0f&&space>0f){
+            if (style.sector != null) {
+                host.weatherArtwork.draw(u,left,top,space,room,weather,style,host.device.saver)
+                u.rect(left,top,space,room,TerminalUi.withAlpha(u.ink.bg,if(u.ink.print) 194 else 160))
+            }
             val line=min(15f*u.fontScale+4f,room/(if(weather==null)4f else 5.5f))
             val font=(line-3f).coerceAtLeast(1f)/u.fontScale
             if(weather==null){
@@ -510,7 +531,7 @@ class TerminalView(    internal val host:MainActivity):View(host) {
                     R.string.term_weather_not_configured else R.string.term_forecast_unavailable)
                 val sceneHeight=room-3*line
                 u.text(message,left,top,font,u.ink.fg,space)
-                if(sceneHeight>=18f)WeatherArtwork.draw(u,left,top+line,space,sceneHeight,null,style)
+                if(style.sector==null && sceneHeight>=18f)host.weatherArtwork.draw(u,left,top+line,space,sceneHeight,null,style,host.device.saver)
                 u.text(host.device.weatherStatus,left,top+room-2*line,font,u.ink.dim,space)
                 u.text(L10n.text(R.string.term_choose_city_button),left,top+room-line,font,u.ink.accent,space)
             }else{
@@ -536,7 +557,7 @@ class TerminalView(    internal val host:MainActivity):View(host) {
                 val end=top+room
                 val sceneTop=top+(if(showDetails)3.5f else 2.5f)*line
                 val sceneBottom=end-2f*line
-                if(sceneBottom-sceneTop>=18f)WeatherArtwork.draw(u,left,sceneTop,space,sceneBottom-sceneTop,weather,style)
+                if(style.sector==null && sceneBottom-sceneTop>=18f)host.weatherArtwork.draw(u,left,sceneTop,space,sceneBottom-sceneTop,weather,style,host.device.saver)
                 for(i in 0..2){
                     val label=runCatching { LocalDate.parse(weather.dailyDates[i]).format(weekdayFormatter).lowercase(L10n.locale) }.getOrDefault("—")
                     val high=weather.dailyHigh.getOrNull(i)?.let{temp(it)}?:"—"
@@ -955,11 +976,6 @@ class TerminalView(    internal val host:MainActivity):View(host) {
     }
     fun launchFirst(){val first=appMatches().firstOrNull();if(first!=null){host.drawer(false);host.device.launch(first)} else webSearch()}
     private fun webSearch(){val q=query.trim();if(q.isEmpty())return;host.drawer(false);host.open(Intent(Intent.ACTION_VIEW,Uri.parse("https://www.google.com/search?q=${Uri.encode(q)}")))}
-    private fun ambience(u:TerminalUi) {
-        val ambience=host.prefs.getString("ambience","rain");if(ambience=="off")return
-        if(ambience=="rain")for(i in 0..34){val x=(i*137.7f)%540;val top=(u.time*(16+i%7*6)+i*79.3f)%(logicalHeight+120)-120;for(j in 0..5){val ch=rainGlyphs[(i+j*3)%rainGlyphs.size];u.text(ch,x,top+j*19,14f/u.fontScale,TerminalUi.withAlpha(u.ink.border,20+j*6))}}
-        else for(i in 0..65){val x=(i*137.17f+if(ambience=="snow")sin(u.time+i)*12 else 0f).mod(540f);val y=when(ambience){"embers"->logicalHeight-((i*73.1f+u.time*(10+i%6*3))%logicalHeight);"snow"->(i*73.1f+u.time*(12+i%5*3))%logicalHeight;else->i*97.7f%logicalHeight};u.dot(x,y,if(ambience=="snow")1.6f else 1f,TerminalUi.withAlpha(u.ink.border,if(ambience=="stars")(55+45*sin(u.time+i)).toInt() else 70))}
-    }
     private fun glass(u:TerminalUi) {
         if(!host.prefs.getBoolean("crt",true))return
         if(!u.ink.print)crtEffect.draw(u)
@@ -975,8 +991,15 @@ class TerminalView(    internal val host:MainActivity):View(host) {
 
     private fun swipePage(direction:Int):Boolean {
         val count=host.pages().size
+        if (currentPage()=="living" && gestures.downY < dockLayout.top &&
+            (count == 1 || !host.prefs.getBoolean("worldBackdrop", false)) &&
+            world.swipe(direction, wrap = count == 1 && transientPage == null)) {
+            playCue()
+            return true
+        }
         val next=(pageIndex+direction+count)%count
         if(next==pageIndex&&transientPage==null)return false
+        playCue()
         host.animatePageChange(direction) {
             transientPage=null;pageIndex=next;drawerScroll=0f;invalidate()
         }
@@ -1000,7 +1023,19 @@ class TerminalView(    internal val host:MainActivity):View(host) {
         return gestures.touch(event,drawer)
     }
 
-    override fun performClick():Boolean { super.performClick();return true }
+    private fun playCue() {
+        if (host.prefs.getBoolean("themeSounds", false)) {
+            val effect = when (host.prefs.getString("themeCue","click")) {
+                "key" -> android.media.AudioManager.FX_KEYPRESS_STANDARD
+                "dial" -> android.media.AudioManager.FX_FOCUS_NAVIGATION_RIGHT
+                "step" -> android.media.AudioManager.FX_KEYPRESS_RETURN
+                else -> android.media.AudioManager.FX_KEY_CLICK
+            }
+            host.getSystemService(android.media.AudioManager::class.java)?.playSoundEffect(effect)
+        }
+    }
+
+    override fun performClick():Boolean { super.performClick();playCue();return true }
     override fun getAccessibilityNodeProvider():AccessibilityNodeProvider=accessibility
     override fun dispatchHoverEvent(event:MotionEvent):Boolean=accessibility.dispatchHover(event)||super.dispatchHoverEvent(event)
 
