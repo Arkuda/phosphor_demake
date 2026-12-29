@@ -98,7 +98,8 @@
     <string name="voice_hint">speak — your words appear here</string>
     <string name="voice_empty">nothing recognized yet</string>
     <string name="voice_copied">saved to clipboard</string>
-    <string name="voice_download_error">model download failed — check your connection and retry</string>
+    <string name="voice_preparing">loading model</string>
+    <string name="voice_finishing">finishing</string>
     <string name="voice_mic_error">microphone unavailable</string>
     <string name="voice_engine_error">speech engine failed to start</string>
     <string name="term_block_clock">clock</string>

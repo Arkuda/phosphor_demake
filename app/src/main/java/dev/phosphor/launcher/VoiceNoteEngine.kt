@@ -1,36 +1,25 @@
 package dev.phosphor.launcher
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
-import com.k2fsa.sherpa.onnx.FeatureConfig
-import com.k2fsa.sherpa.onnx.OnlineModelConfig
-import com.k2fsa.sherpa.onnx.OnlineRecognizer
-import com.k2fsa.sherpa.onnx.OnlineRecognizerConfig
-import com.k2fsa.sherpa.onnx.OnlineStream
-import com.k2fsa.sherpa.onnx.OnlineTransducerModelConfig
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
 import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
-import java.security.MessageDigest
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.util.concurrent.Executors
+import java.util.zip.GZIPInputStream
 import kotlin.math.min
 import kotlin.math.sqrt
 
-/**
- * Streaming Russian speech recognition for voice notes: sherpa-onnx zipformer2 (int8) over a
- * Vosk-based vocabulary. Model weights are fetched from HuggingFace on first use and cached under
- * filesDir/voicenote. Capture and decoding run on one worker thread; the UI only polls the
- * volatile state below, so the main thread is never blocked by downloads or inference.
- */
 internal class VoiceNoteEngine(context: Context) {
-    enum class Phase { IDLE, DOWNLOADING, LISTENING, ERROR }
+    enum class Phase { IDLE, PREPARING, LISTENING, FINISHING, ERROR }
 
     @Volatile var phase = Phase.IDLE
-        private set
-    @Volatile var progress = 0f
-        private set
-    @Volatile var progressLabel = ""
         private set
     @Volatile var errorLabel = 0
         private set
@@ -39,191 +28,138 @@ internal class VoiceNoteEngine(context: Context) {
     @Volatile var level = 0f
         private set
 
-    private val modelDir = File(context.applicationContext.filesDir, "voicenote")
-    @Volatile private var running = false
-    private var worker: Thread? = null
+    private val app = context.applicationContext
+    private val main = Handler(Looper.getMainLooper())
+    @Volatile private var canceled = false
+    @Volatile private var completion: ((String) -> Unit)? = null
 
     fun start() {
-        if (running) return
-        running = true
-        errorLabel = 0
-        progress = 0f
-        progressLabel = ""
-        text = ""
-        level = 0f
-        phase = Phase.DOWNLOADING
-        worker = Thread({ run() }, "voicenote-asr").apply { isDaemon = true; start() }
+        phase = Phase.PREPARING
+        worker.execute(::recognize)
     }
 
     fun stop() {
-        running = false
+        canceled = true
+        completion = null
         phase = Phase.IDLE
-        level = 0f
-        worker?.join(1500)
-        worker = null
     }
 
-    private fun run() {
-        var recognizer: OnlineRecognizer? = null
-        var stream: OnlineStream? = null
-        var record: AudioRecord? = null
+    fun finish(onFinished: (String) -> Unit) {
+        when (phase) {
+            Phase.LISTENING -> {
+                phase = Phase.FINISHING
+                completion = onFinished
+            }
+            Phase.ERROR -> onFinished(text)
+            else -> Unit
+        }
+    }
+
+    private fun recognize() {
+        if (canceled) return
         try {
-            phase = Phase.DOWNLOADING
-            if (!ensureModel()) { fail(R.string.voice_download_error); return }
-            val config = OnlineRecognizerConfig(
-                featConfig = FeatureConfig(sampleRate = SAMPLE_RATE, featureDim = 80),
-                modelConfig = OnlineModelConfig(
-                    transducer = OnlineTransducerModelConfig(
-                        encoder = File(modelDir, "encoder.int8.onnx").absolutePath,
-                        decoder = File(modelDir, "decoder.onnx").absolutePath,
-                        joiner = File(modelDir, "joiner.int8.onnx").absolutePath,
-                    ),
-                    tokens = File(modelDir, "tokens.txt").absolutePath,
-                    numThreads = min(4, Runtime.getRuntime().availableProcessors()),
-                    provider = "cpu",
-                ),
-                decodingMethod = "greedy_search",
-                maxActivePaths = 4,
-            )
-            val rec = OnlineRecognizer(null, config)
-            recognizer = rec
-            val input = rec.createStream()
-            stream = input
-            val mic = openRecord()
-            record = mic
-            if (mic == null) { fail(R.string.voice_mic_error); return }
-            val samples = ShortArray(CHUNK_SAMPLES)
-            val floats = FloatArray(CHUNK_SAMPLES)
-            mic.startRecording()
-            phase = Phase.LISTENING
-            while (running) {
-                val read = mic.read(samples, 0, samples.size)
-                if (read < 0) { fail(R.string.voice_mic_error); break }
-                if (read == 0) continue
-                var energy = 0.0
-                for (i in 0 until read) {
-                    val value = samples[i].toInt()
-                    floats[i] = value / 32768f
-                    energy += value.toDouble() * value
+            val model = extractModel("en-ru-uk.tzf", 38_257_705)
+            val vad = extractModel("silero_vad.onnx", 2_204_103)
+            if (canceled) return
+            TinyAsrSession(model.absolutePath, vad.absolutePath).use { session ->
+                val legacy = File(app.filesDir, "voicenote")
+                for (name in LEGACY_MODELS) {
+                    File(legacy, name).delete()
+                    File(legacy, "$name.part").delete()
                 }
-                val rms = sqrt(energy / read).toFloat()
-                level = level * 0.6f + min(1f, rms / 5000f) * 0.4f
-                input.acceptWaveform(floats, SAMPLE_RATE)
-                while (running && rec.isReady(input)) rec.decode(input)
-                val result = rec.getResult(input).text
-                if (result != text) text = result
+                legacy.delete()
+                val transcript = TinyAsrTranscript()
+                capture(session, transcript)
+                if (!canceled && completion != null) {
+                    session.finish()?.let(transcript::update)?.let { text = it }
+                }
             }
         } catch (e: Exception) {
+            Log.w(TAG, "Voice recognition failed", e)
             fail(if (e is SecurityException) R.string.voice_mic_error else R.string.voice_engine_error)
+        } catch (e: UnsatisfiedLinkError) {
+            Log.w(TAG, "Cannot load TinyASR", e)
+            fail(R.string.voice_engine_error)
         } finally {
-            runCatching { record?.stop() }
-            runCatching { record?.release() }
-            runCatching { stream?.release() }
-            runCatching { recognizer?.release() }
             level = 0f
+            if (!canceled) main.post {
+                val callback = completion
+                completion = null
+                callback?.invoke(text)
+            }
+        }
+    }
+
+    private fun capture(session: TinyAsrSession, transcript: TinyAsrTranscript) {
+        if (canceled) return
+        val mic = openRecord() ?: return fail(R.string.voice_mic_error)
+        try {
+            val samples = ShortArray(CHUNK_SAMPLES)
+            val pcm = ByteBuffer.allocateDirect(samples.size * Float.SIZE_BYTES).order(ByteOrder.nativeOrder())
+            val floats = pcm.asFloatBuffer()
+            mic.startRecording()
+            if (mic.recordingState != AudioRecord.RECORDSTATE_RECORDING) return fail(R.string.voice_mic_error)
+            phase = Phase.LISTENING
+            while (!canceled && completion == null) {
+                val count = mic.read(samples, 0, samples.size)
+                if (canceled) break
+                if (count < 0) return fail(R.string.voice_mic_error)
+                if (count == 0) continue
+                var energy = 0.0
+                for (i in 0 until count) {
+                    val value = samples[i].toInt()
+                    floats.put(i, value / 32768f)
+                    energy += value.toDouble() * value
+                }
+                level = level * 0.6f + min(1f, (sqrt(energy / count) / 5000).toFloat()) * 0.4f
+                session.push(pcm, count)?.let(transcript::update)?.let { text = it }
+            }
+        } finally {
+            mic.release()
         }
     }
 
     private fun fail(label: Int) {
-        if (running) { errorLabel = label; phase = Phase.ERROR }
+        if (!canceled) {
+            errorLabel = label
+            phase = Phase.ERROR
+        }
     }
 
+    @SuppressLint("MissingPermission") // MainActivity requests RECORD_AUDIO before opening this dialog.
     private fun openRecord(): AudioRecord? {
-        val minBuffer = AudioRecord.getMinBufferSize(
-            SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT,
-        )
+        val minBuffer = AudioRecord.getMinBufferSize(SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
         if (minBuffer <= 0) return null
-        val buffer = maxOf(minBuffer, 16000)
         for (source in intArrayOf(MediaRecorder.AudioSource.VOICE_RECOGNITION, MediaRecorder.AudioSource.MIC)) {
-            val mic = runCatching {
-                AudioRecord(source, SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, buffer)
-            }.getOrNull() ?: continue
+            val mic = AudioRecord(source, SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(minBuffer, SAMPLE_RATE))
             if (mic.state == AudioRecord.STATE_INITIALIZED) return mic
             mic.release()
         }
         return null
     }
 
-    private fun ensureModel(): Boolean {
-        if (!modelDir.mkdirs() && !modelDir.isDirectory) return false
-        var done = 0L
-        for (file in MODEL_FILES) {
-            val target = File(modelDir, file.name)
-            if (valid(target, file)) {
-                done += file.bytes
-                progress = done.toFloat() / TOTAL_BYTES
-                continue
+    private fun extractModel(name: String, size: Long): File {
+        val dir = File(app.noBackupFilesDir, "tinyasr-1")
+        val target = File(dir, name)
+        if (target.length() == size) return target
+        dir.mkdirs()
+        val part = File(dir, "$name.part")
+        try {
+            GZIPInputStream(app.assets.open("tinyasr/$name.gzip"), 64 * 1024).use { input ->
+                part.outputStream().use { output -> check(input.copyTo(output, 64 * 1024) == size) }
             }
-            if (!running) return false
-            progressLabel = file.name
-            if (!download(file, target)) return false
-            done += file.bytes
-            progress = done.toFloat() / TOTAL_BYTES
-        }
-        progressLabel = ""
-        progress = 1f
-        return true
-    }
-
-    private fun download(file: ModelFile, target: File): Boolean {
-        val part = File(modelDir, "${file.name}.part")
-        part.delete()
-        val connection = URL("$MODEL_BASE/${file.name}").openConnection() as HttpURLConnection
-        return try {
-            connection.connectTimeout = 15000
-            connection.readTimeout = 30000
-            connection.setRequestProperty("User-Agent", "PhosphorDemake")
-            if (connection.responseCode !in 200..299) return false
-            connection.inputStream.use { input ->
-                part.outputStream().use { output ->
-                    val buffer = ByteArray(1 shl 16)
-                    while (running) {
-                        val read = input.read(buffer)
-                        if (read < 0) break
-                        output.write(buffer, 0, read)
-                    }
-                }
-            }
-            if (!valid(part, file)) { part.delete(); return false }
-            target.delete()
-            part.renameTo(target)
-        } catch (e: Exception) {
-            part.delete()
-            false
+            check(part.renameTo(target))
+            return target
         } finally {
-            connection.disconnect()
+            part.delete()
         }
     }
-
-    private fun valid(file: File, spec: ModelFile): Boolean {
-        if (file.length() != spec.bytes.toLong()) return false
-        val digest = MessageDigest.getInstance("SHA-256")
-        file.inputStream().use { input ->
-            val buffer = ByteArray(1 shl 16)
-            while (true) {
-                val read = input.read(buffer)
-                if (read < 0) break
-                digest.update(buffer, 0, read)
-            }
-        }
-        return digest.digest().joinToString("") { "%02x".format(it) } == spec.sha256
-    }
-
-    private data class ModelFile(val name: String, val bytes: Int, val sha256: String)
 
     private companion object {
-        const val SAMPLE_RATE = 16000
-        const val CHUNK_SAMPLES = 1600 // 100 ms
-        const val MODEL_BASE =
-            "https://huggingface.co/csukuangfj/sherpa-onnx-streaming-zipformer-small-ru-vosk-int8-2025-08-16/resolve/main"
-
-        // fp32 fallback (~94 MB, same tokens): csukuangfj/sherpa-onnx-streaming-zipformer-small-ru-vosk-2025-08-16
-        val MODEL_FILES = listOf(
-            ModelFile("encoder.int8.onnx", 26214060, "e0db705e94ec35d803b1df4f40cda23d064e1142977c80ab288430b109777a9d"),
-            ModelFile("decoder.onnx", 2093080, "89b3088a9e20e1ef7f2e85ce1a3478afe6a9c4ac57369cabcc4beb8e95328ea0"),
-            ModelFile("joiner.int8.onnx", 259417, "b55784b071ab7512eab4c7c44e4f5478284ef33c83562cc6a249b972515a31e5"),
-            ModelFile("tokens.txt", 6388, "93bbbc0bae6b78c0bbb743d4aa9fded3bb5ff3aac5f0200e3a769a5a05e0fdf6"),
-        )
-        val TOTAL_BYTES = MODEL_FILES.sumOf { it.bytes.toLong() }
+        const val TAG = "VoiceNoteEngine"
+        const val SAMPLE_RATE = 16_000
+        const val CHUNK_SAMPLES = 1_600
+        val worker = Executors.newSingleThreadExecutor { Thread(it, "voicenote-asr") }
+        val LEGACY_MODELS = listOf("encoder.int8.onnx", "decoder.onnx", "joiner.int8.onnx", "tokens.txt")
     }
 }

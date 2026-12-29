@@ -1,6 +1,5 @@
 package dev.phosphor.launcher
 
-import android.app.Dialog
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.graphics.Canvas
@@ -30,7 +29,6 @@ internal class VoiceNoteDialog(private val host: LauncherHost) {
     private var dialog: TerminalOverlay.Overlay? = null
 
     fun show(onSave: (String) -> Unit) {
-        dismiss()
         val ink = Inks.get(host.prefs.getString("theme", "phosphor"))
         val screen = TranscriptView(host.activity, engine, ink,
             onCopy = { copyText() },
@@ -60,20 +58,22 @@ internal class VoiceNoteDialog(private val host: LauncherHost) {
         dialog = null
     }
 
-    private fun copyText() {
-        val text = engine.text.trim()
-        if (text.isEmpty()) { host.toast(L10n.text(R.string.voice_empty)); return }
-        dismiss()
+    private fun copyText() = finishNote { text ->
         val clipboard = host.activity.getSystemService(ClipboardManager::class.java)
         clipboard?.setPrimaryClip(ClipData.newPlainText("voicenote", text))
         host.toast(L10n.text(R.string.voice_copied))
     }
 
-    private fun saveText(onSave: (String) -> Unit) {
-        val text = engine.text.trim()
-        if (text.isEmpty()) { host.toast(L10n.text(R.string.voice_empty)); return }
-        dismiss()
-        onSave(text)
+    private fun saveText(onSave: (String) -> Unit) = finishNote(onSave)
+
+    private fun finishNote(action: (String) -> Unit) {
+        if (engine.phase == VoiceNoteEngine.Phase.FINISHING) return
+        if (engine.text.isBlank()) { host.toast(L10n.text(R.string.voice_empty)); return }
+        engine.finish { result ->
+            dismiss()
+            if (result.isBlank()) host.toast(L10n.text(R.string.voice_empty))
+            else action(result)
+        }
     }
 
     private class TranscriptView(
@@ -125,9 +125,12 @@ internal class VoiceNoteDialog(private val host: LauncherHost) {
                     val status = "● rec"
                     text(canvas, status, w - 18f - textWidth(status, 18f), 12f, 18f, if (on) ink.accent else ink.dim)
                 }
-                VoiceNoteEngine.Phase.DOWNLOADING -> {
-                    val percent = "${(engine.progress * 100).toInt()}%"
-                    text(canvas, percent, w - 18f - textWidth(percent, 18f), 12f, 18f, ink.dim)
+                VoiceNoteEngine.Phase.PREPARING, VoiceNoteEngine.Phase.FINISHING -> {
+                    val status = L10n.text(
+                        if (phase == VoiceNoteEngine.Phase.PREPARING) R.string.voice_preparing
+                        else R.string.voice_finishing,
+                    )
+                    text(canvas, status, w - 18f - textWidth(status, 18f), 12f, 18f, ink.dim)
                 }
                 VoiceNoteEngine.Phase.ERROR ->
                     text(canvas, "error", w - 18f - textWidth("error", 18f), 12f, 18f, ink.warn)
@@ -169,12 +172,7 @@ internal class VoiceNoteDialog(private val host: LauncherHost) {
                     for (i in 0 until 26) {
                         rect(canvas, 20f + i * 17f, h - 148f, 13f, 8f, if (i < filled) ink.accent else ink.faint)
                     }
-                    text(canvas, "sherpa-onnx · zipformer2-ru · int8", 20f, h - 132f, 13f, ink.dim)
-                }
-                VoiceNoteEngine.Phase.DOWNLOADING -> {
-                    text(canvas, engine.progressLabel, 20f, h - 148f, 14f, ink.dim)
-                    rect(canvas, 20f, h - 126f, 380f, 10f, ink.faint)
-                    rect(canvas, 20f, h - 126f, 380f * engine.progress.coerceIn(0f, 1f), 10f, ink.accent)
+                    text(canvas, "TinyASR · ru · int4", 20f, h - 132f, 13f, ink.dim)
                 }
                 else -> {}
             }
